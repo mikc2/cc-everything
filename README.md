@@ -4,6 +4,22 @@ Live captions in a strip at the bottom of the screen for anything playing on the
 
 > Early stage: there is no packaged release yet. The app captions whatever the Mac is playing, calls included, and translates each finished line into Traditional Chinese. Sound and text stay on the Mac.
 
+![The caption strip, showing three lines of English with Traditional Chinese under each](images/strip.png)
+
+## What it looks like
+
+The strip keeps the last 3 lines on screen (you can choose 2 to 6), so you have longer to read each one. Scroll back to reread; new captions keep arriving underneath.
+
+![The strip scrolled back one line, with a count of new lines below and how to return to live](images/scroll-back.png)
+
+Settings cover the number of lines, text size, Chinese on or off, where the strip sits, how strong its background is, whether clicks pass through it, and the shortcuts.
+
+<img src="images/settings.png" alt="The Settings window with Captions, Caption strip and Shortcuts sections" width="480">
+
+The pictures are the app's own interface drawn in a browser, with made-up captions and translations. Controls look slightly different in the app.
+
+## Using it
+
 Start or stop, show or hide, Settings and Quit are in the "CC" menu bar menu. Shortcuts: Option-Command-C (start or stop), Option-Command-H (show or hide), Option-Command-Up (scroll back), Option-Command-Down (return to live).
 
 macOS asks for permission to record system audio the first time captions start. Without it the strip says it hears nothing.
