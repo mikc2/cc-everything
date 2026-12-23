@@ -2,11 +2,13 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { guarded } from "./guarded.ts";
-import { type Action, oneOf, parseSnapshot, type Settings, type Snapshot } from "./snapshot.ts";
+import { captionFeed } from "./feed.ts";
+import { type Action, type HostLine, oneOf, parseLine, parseLines, parseSnapshot, type Settings, type Snapshot } from "./snapshot.ts";
 
 // Event and command names match src-tauri/src/lib.rs.
 const SNAPSHOT_EVENT = "host:snapshot";
 const STRIP_COMMAND_EVENT = "host:strip-command";
+const CAPTION_EVENT = "host:caption";
 
 /** `Change` in src-tauri/src/host.rs: one setting and its new value. */
 export type Change =
@@ -24,6 +26,11 @@ export function setRecording(recording: boolean): void {
 
 export function setStripHeight(height: number): void {
   send("set_strip_height", { height });
+}
+
+/** `Pane` in src-tauri/src/lib.rs: opens that part of System Settings. */
+export function openSystemSettings(pane: "audioPermission" | "languagePack"): void {
+  send("open_system_settings", { pane });
 }
 
 function send(command: string, args: Record<string, unknown>): void {
@@ -60,6 +67,32 @@ export function useSnapshot(): Snapshot | null {
     };
   }, []);
   return snapshot;
+}
+
+/** Every caption line and each change to it. `handler` must keep its identity between renders. */
+export function useCaptionLines(handler: (line: HostLine) => void): void {
+  useEffect(() => {
+    let mounted = true;
+    const feed = captionFeed((line) => {
+      if (mounted) handler(line);
+    });
+    // Listen first, then ask, so no line falls between the two.
+    const unlisten = listen<unknown>(
+      CAPTION_EVENT,
+      guarded("caption", (event) => feed.live(parseLine(event.payload)), report),
+    );
+    unlisten
+      .then(() => invoke<unknown>("get_captions"))
+      .then((lines) => feed.earlier(parseLines(lines)))
+      .catch((error: unknown) => {
+        report("get_captions", error);
+        feed.earlier([]);
+      });
+    return () => {
+      mounted = false;
+      unlisten.then((stop) => stop()).catch((error: unknown) => report("unlisten", error));
+    };
+  }, [handler]);
 }
 
 export const stripCommands = ["scrollBack", "returnToLive"] as const;

@@ -2,6 +2,14 @@
 
 import type { CaptionEvent } from "@cc-everything/text-strip";
 import type { StripCommand } from "../host/client.ts";
+import type { HostLine } from "../host/snapshot.ts";
+
+export function lineEvents({ id, text, translation, final, lag }: HostLine): CaptionEvent[] {
+  if (final && text === "") return [{ kind: "remove", id }];
+  const events: CaptionEvent[] = [{ kind: final ? "final" : "partial", id, text, lag }];
+  if (translation !== null) events.push({ kind: "translation", id, text: translation });
+  return events;
+}
 
 export function commandEvent(command: StripCommand, held: number): CaptionEvent {
   switch (command) {

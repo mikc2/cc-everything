@@ -2,13 +2,34 @@
 
 Live captions in a strip at the bottom of the screen for anything playing on the computer, for people who can't keep up with fast speech.
 
-> Early stage: the app lives in the menu bar and shows a caption strip with made-up sample captions. It does not capture audio yet.
+> Early stage: there is no packaged release yet. The app captions whatever the Mac is playing, calls included, and translates each finished line into Traditional Chinese. Sound and text stay on the Mac.
+
+![The caption strip, showing three lines of English with Traditional Chinese under each](images/strip.png)
+
+## What it looks like
+
+The strip keeps the last 3 lines on screen (you can choose 2 to 6), so you have longer to read each one. Scroll back to reread; new captions keep arriving underneath.
+
+![The strip scrolled back one line, with a count of new lines below and how to return to live](images/scroll-back.png)
+
+Settings cover the number of lines, text size, Chinese on or off, where the strip sits, how strong its background is, whether clicks pass through it, and the shortcuts.
+
+<img src="images/settings.png" alt="The Settings window with Captions, Caption strip and Shortcuts sections" width="480">
+
+The pictures are the app's own interface drawn in a browser, with made-up captions and translations. Controls look slightly different in the app.
+
+## Using it
 
 Start or stop, show or hide, Settings and Quit are in the "CC" menu bar menu. Shortcuts: Option-Command-C (start or stop), Option-Command-H (show or hide), Option-Command-Up (scroll back), Option-Command-Down (return to live).
 
+macOS asks for permission to record system audio the first time captions start. Without it the strip says it hears nothing.
+
+Chinese needs Apple's language pack: System Settings, General, Language & Region, Translation Languages, then download English and Chinese (Mandarin, Traditional). Captions work in English without it.
+
 ## Requirements
 
-- macOS with the Xcode command line tools
+- macOS 26 or later on Apple silicon
+- Xcode (the speech helper is Swift)
 - [bun](https://bun.sh)
 - Rust
 
@@ -19,7 +40,7 @@ bun install
 bun run tauri dev
 ```
 
-The first start takes longer while Rust compiles. Press Ctrl+C to stop. The app uses port 1430, so run only one copy.
+The first start takes longer while Rust compiles. Press Ctrl+C to stop. The app uses port 1430, so run only one copy. Started this way, macOS may count the audio permission as the terminal's. To give it to the app itself, build it with `bun run tauri build --bundles app` and open the app from Finder.
 
 ## Other commands
 
@@ -29,4 +50,6 @@ The first start takes longer while Rust compiles. Press Ctrl+C to stop. The app 
 | `bun run typecheck` | TypeScript check |
 | `bun run test` | TypeScript and Rust tests |
 | `bun run build` | Frontend build |
+| `bun run build:helper` | Build the speech helper for the app (dev, build, test and lint do this) |
+| `bun run test:helper` | Run the real helper on a sound file; needs the medium model (downloaded on first use) and the language pack |
 | `bun run lint` | Rust and Swift checks (run `bun run build` first on a fresh clone) |

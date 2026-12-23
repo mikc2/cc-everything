@@ -8,6 +8,7 @@
     "core:event:allow-unlisten",
     "allow-get-snapshot",
     "allow-change-setting",
-    "allow-set-recording"
+    "allow-set-recording",
+    "allow-open-system-settings"
   ]
 }

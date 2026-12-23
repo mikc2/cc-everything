@@ -1,5 +1,6 @@
-import { changeSetting, useSnapshot } from "../host/client.ts";
-import { positions, speechModels, translators } from "../host/snapshot.ts";
+import { changeSetting, openSystemSettings, useSnapshot } from "../host/client.ts";
+import { positions, speechModels } from "../host/snapshot.ts";
+import { statusNotes } from "../strip/notes.ts";
 import { CheckRow, Group, RadioGroup, RangeRow, SelectRow } from "./controls.tsx";
 import { ShortcutRows } from "./ShortcutRows.tsx";
 
@@ -10,15 +11,15 @@ const speechLabels = {
   small: { label: "Moonshine small", note: "balanced" },
   medium: { label: "Moonshine medium", note: "default" },
 };
-const translatorLabels = {
-  opusMt: { label: "Opus-MT", note: "Mac and Windows" },
-  apple: { label: "Apple Translation", note: "Mac only" },
-};
 
 export default function SettingsApp() {
   const snapshot = useSnapshot();
   if (!snapshot) return null;
   const { settings, session } = snapshot;
+  // Only what has a part of System Settings to go to.
+  const attention = statusNotes(snapshot.captions, settings.translation, 0).flatMap(({ pane, text }) =>
+    pane ? [{ pane, text }] : [],
+  );
 
   return (
     <main className="settings">
@@ -26,6 +27,18 @@ export default function SettingsApp() {
         <p className="error" role="alert">
           {session.notice}
         </p>
+      )}
+      {attention.length > 0 && (
+        <Group title="Needs attention">
+          {attention.map(({ pane, text }) => (
+            <div className="attention" key={pane}>
+              <p>{text}</p>
+              <button type="button" onClick={() => openSystemSettings(pane)}>
+                Open System Settings
+              </button>
+            </div>
+          ))}
+        </Group>
       )}
       <Group title="Captions">
         <CheckRow
@@ -76,20 +89,14 @@ export default function SettingsApp() {
             options={speechModels.map((value) => ({ value, ...speechLabels[value] }))}
             onChange={(value) => changeSetting({ kind: "speechModel", value })}
           />
-          <RadioGroup
-            title="Developer: translator"
-            value={settings.translator}
-            options={translators.map((value) => ({ value, ...translatorLabels[value] }))}
-            onChange={(value) => changeSetting({ kind: "translator", value })}
-          />
           <Group title="Developer: diagnostics">
             <CheckRow
-              label="Show lag on the strip (sample figure)"
+              label="Show lag on the strip"
               checked={settings.showLag}
               onChange={(value) => changeSetting({ kind: "showLag", value })}
             />
           </Group>
-          <p className="footnote">These choices are only saved. No speech or translation model is connected yet.</p>
+          <p className="footnote">Changing the speech model restarts captions. A model not used before is downloaded first.</p>
         </>
       )}
     </main>

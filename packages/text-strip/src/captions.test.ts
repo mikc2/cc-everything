@@ -26,6 +26,22 @@ describe("live view", () => {
   });
 });
 
+describe("a line with no words", () => {
+  test("is removed", () => {
+    const state = run([...finals(1, 2), { kind: "partial", id: "3", text: "um" }, { kind: "remove", id: "3" }]);
+    expect(shown(state)).toEqual(["1", "2"]);
+    expect(captionsReducer(state, { kind: "remove", id: "9" })).toBe(state);
+  });
+
+  test("leaves a scrolled-back view on the line above", () => {
+    // Line 6 was at the bottom when the reader left live, and line 4 is now.
+    const scrolled = run([...finals(1, 6), ...back(2)]);
+    expect(shown(run([{ kind: "remove", id: "6" }], scrolled))).toEqual(["2", "3", "4"]);
+    expect(captionView(run([{ kind: "remove", id: "6" }], scrolled), 3)).toMatchObject({ linesBack: 1, newBelow: 0 });
+    expect(shown(run([{ kind: "remove", id: "4" }], scrolled))).toEqual(["1", "2", "3"]);
+  });
+});
+
 describe("late translation", () => {
   test("lands on its own line, after newer lines have arrived", () => {
     const state = run([...finals(1, 3), { kind: "translation", id: "1", text: "一" }]);

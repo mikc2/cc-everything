@@ -5,7 +5,9 @@ description: Drive the CC Everything captions command-line tool (spike/) and pro
 
 # Verify captions
 
-The product today is `captions`, a command-line tool in `spike/`. The Tauri window in `apps/desktop` is a placeholder and has no feature to verify yet (if you must start it: `bun run tauri dev`, port 1430, one instance; never stop one you did not start).
+This skill covers `captions`, a command-line tool in `spike/`. It does not cover the desktop app in `apps/desktop`.
+
+**Do not start the desktop app to verify anything.** `bun run tauri dev`, or opening a built `.app`, starts capturing the system's audio at once and can make macOS ask for permission. Only the owner runs it. For the app's helper use `bun run test:helper`, which gives it sound files, and never pass `cc-helper` the `--system-audio` flag.
 
 Read [features/README.md](features/README.md) and drive every entry point your change touches.
 

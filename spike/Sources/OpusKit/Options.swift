@@ -1,3 +1,5 @@
+import CaptionKit
+
 public struct Options: Sendable, Equatable {
   public var file: String?
   public var model: CaptionModel = .medium

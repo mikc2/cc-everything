@@ -1,3 +1,4 @@
+import CaptionKit
 import Foundation
 
 /// Opus-MT through CTranslate2, in one helper process that lives as long as this object.

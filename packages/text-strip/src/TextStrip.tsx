@@ -4,17 +4,19 @@ import type { CaptionLine, CaptionView } from "./captions.ts";
 export interface TextStripProps {
   view: CaptionView;
   showTranslation: boolean;
+  /** Whether a line without a translation is still going to get one. */
+  awaitTranslation: boolean;
   /** Size of the first line in px; the translation is one px smaller. */
   textSize: number;
   translationLang: string;
   /** How to get back, shown while scrolled back. Text only: clicks pass through the strip. */
   returnHint: string;
-  /** A small note under each finished line, such as its lag. */
-  lineNote?: string;
+  /** Whether each finished line says how far behind the sound it was. */
+  showLag: boolean;
 }
 
 /** The held caption lines, each with its translation, and the scroll-back header. */
-export function TextStrip({ view, showTranslation, textSize, translationLang, returnHint, lineNote }: TextStripProps): ReactNode {
+export function TextStrip({ view, showTranslation, awaitTranslation, textSize, translationLang, returnHint, showLag }: TextStripProps): ReactNode {
   return (
     <div style={column(12)}>
       {view.kind === "scrolledBack" && (
@@ -31,10 +33,10 @@ export function TextStrip({ view, showTranslation, textSize, translationLang, re
           line={line}
           // In the live view everything above the newest line is dimmed.
           dim={view.kind === "live" && index < view.lines.length - 1}
-          showTranslation={showTranslation}
+          translation={showTranslation ? (line.translation ?? (awaitTranslation ? "…" : "")) : ""}
           textSize={textSize}
           translationLang={translationLang}
-          note={line.final ? lineNote : undefined}
+          note={showLag && line.final && line.lag !== undefined ? `lag ${line.lag.toFixed(1)} s` : undefined}
         />
       ))}
     </div>
@@ -44,19 +46,20 @@ export function TextStrip({ view, showTranslation, textSize, translationLang, re
 interface RowProps {
   line: CaptionLine;
   dim: boolean;
-  showTranslation: boolean;
+  /** Empty for none. */
+  translation: string;
   textSize: number;
   translationLang: string;
   note: string | undefined;
 }
 
-function Row({ line, dim, showTranslation, textSize, translationLang, note }: RowProps): ReactNode {
+function Row({ line, dim, translation, textSize, translationLang, note }: RowProps): ReactNode {
   return (
     <div style={column(2)}>
       <div style={{ fontSize: textSize, lineHeight: 1.3, color: dim ? "#d0d0d4" : "#ffffff" }}>{line.text}</div>
-      {showTranslation && (
+      {translation !== "" && (
         <div lang={translationLang} style={{ fontSize: textSize - 1, lineHeight: 1.35, color: dim ? "#d9c88a" : "#ffe08a" }}>
-          {line.translation ?? "…"}
+          {translation}
         </div>
       )}
       {note !== undefined && <div style={{ fontSize: 11, color: "#9fd0ff" }}>{note}</div>}

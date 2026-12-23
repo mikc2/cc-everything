@@ -1,5 +1,6 @@
 import CaptionKit
 import Foundation
+import OpusKit
 
 /// Runs every translator over the same saved transcript and prints a Markdown report.
 enum Compare {

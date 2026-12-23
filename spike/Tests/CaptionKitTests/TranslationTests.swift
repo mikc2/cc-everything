@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import CaptionKit
+@testable import OpusKit
 
 private func final(_ line: UInt64, _ text: String) -> CaptionEvent {
   CaptionEvent(line: line, text: text, isFinal: true, start: 0, end: 1, lag: 0)

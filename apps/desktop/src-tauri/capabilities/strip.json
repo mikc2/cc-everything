@@ -3,5 +3,5 @@
   "identifier": "strip",
   "description": "The caption strip reads state and reports how tall it is",
   "windows": ["strip"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "allow-get-snapshot", "allow-set-strip-height"]
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "allow-get-snapshot", "allow-set-strip-height", "allow-get-captions"]
 }

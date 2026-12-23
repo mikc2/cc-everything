@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseSnapshot, type Snapshot } from "./snapshot.ts";
+import { parseLine, parseLines, parseSnapshot, type Snapshot } from "./snapshot.ts";
 
 // The shape `Snapshot` serialises to.
 const good: Snapshot = {
@@ -14,10 +14,10 @@ const good: Snapshot = {
     clickThrough: true,
     shortcuts: { toggleCaptions: "a", toggleStrip: "b", scrollBack: "c", returnLive: "d" },
     speechModel: "medium",
-    translator: "opusMt",
     showLag: false,
   },
   session: { running: true, stripVisible: true, developerOpen: false, notice: null },
+  captions: { phase: "listening", silent: false, translator: null, problem: null },
   shortcutErrors: { scrollBack: "taken" },
 };
 
@@ -31,6 +31,21 @@ test.each([
   { ...good, revision: "1" },
   { ...good, settings: { ...good.settings, position: "left" } },
   { ...good, session: { ...good.session, notice: 4 } },
+  { ...good, captions: { ...good.captions, phase: "hearing" } },
+  { ...good, captions: { ...good.captions, translator: "opus" } },
 ])("refuses %p", (bad) => {
   expect(() => parseSnapshot(bad)).toThrow("unreadable");
 });
+
+const line = { id: "1-2", text: "Hello.", translation: null, final: true, lag: 0.4 };
+
+test("reads the host's caption lines", () => {
+  expect(parseLines([line, { ...line, translation: "哈囉。" }])).toEqual([line, { ...line, translation: "哈囉。" }]);
+});
+
+test.each([null, { ...line, id: 7 }, { ...line, final: "yes" }, { ...line, translation: undefined }])(
+  "refuses the line %p",
+  (bad) => {
+    expect(() => parseLine(bad)).toThrow("unreadable");
+  },
+);

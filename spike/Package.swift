@@ -12,9 +12,13 @@ let package = Package(
       name: "CaptionKit",
       dependencies: [.product(name: "MoonshineVoice", package: "moonshine-swift")]
     ),
+    // Kept out of the app: nothing that `cc-helper` depends on may depend on this.
+    .target(name: "OpusKit", dependencies: ["CaptionKit"]),
+    // What the desktop app runs. See build-helper.sh.
+    .executableTarget(name: "cc-helper", dependencies: ["CaptionKit"]),
     .executableTarget(
       name: "captions",
-      dependencies: ["CaptionKit"],
+      dependencies: ["CaptionKit", "OpusKit"],
       linkerSettings: [
         // A bare command-line tool has no bundle, so the usage description that the
         // audio capture prompt needs is embedded in the binary.
@@ -25,6 +29,6 @@ let package = Package(
         ])
       ]
     ),
-    .testTarget(name: "CaptionKitTests", dependencies: ["CaptionKit"]),
+    .testTarget(name: "CaptionKitTests", dependencies: ["CaptionKit", "OpusKit"]),
   ]
 )

@@ -1,22 +1,30 @@
 //! The desktop host: connects the settings and session owner (`host`) to the
 //! strip window, the Settings window, the tray and the global shortcuts.
 
+mod captions;
+mod helper;
 mod host;
+#[cfg(all(test, target_os = "macos"))]
+mod real_helper;
 mod settings;
 mod shortcuts;
 mod tray;
 
+use captions::{Line, Update};
 use cc_overlay_shell::Edge;
+use helper::{Output, Supervisor};
 use host::{Change, Host, Snapshot};
+use serde::Deserialize;
 use settings::Position;
 use shortcuts::{Action, Registrar};
 use std::fmt::Display;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 #[cfg(target_os = "macos")]
 use tauri::Wry;
 #[cfg(target_os = "macos")]
 use tauri::menu::{Menu, PredefinedMenuItem, Submenu};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WebviewWindow, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 const STRIP: &str = "strip";
@@ -24,6 +32,9 @@ const SETTINGS: &str = "settings";
 /// Event names; `apps/desktop/src/host/client.ts` listens for them.
 const SNAPSHOT_EVENT: &str = "host:snapshot";
 const STRIP_COMMAND_EVENT: &str = "host:strip-command";
+const CAPTION_EVENT: &str = "host:caption";
+/// Tauri puts it beside the app's own program. See `tauri.macos.conf.json`.
+const HELPER: &str = "cc-helper";
 
 struct PluginRegistrar(AppHandle);
 
@@ -42,10 +53,12 @@ impl Registrar for PluginRegistrar {
     }
 }
 
-/// Every command and event runs on the main thread, so this lock is never
-/// contended. It is released before any window call.
+/// Every command and event runs on the main thread, so these locks are never
+/// contended. They are released before any window call. Where both are held,
+/// `host` is taken first.
 struct App {
     host: Mutex<Host<PluginRegistrar>>,
+    helper: Mutex<Supervisor>,
     /// The strip's content height, as the strip last reported it.
     strip_height: Mutex<f64>,
 }
@@ -60,6 +73,8 @@ fn update(app: &AppHandle, change: impl FnOnce(&mut Host<PluginRegistrar>)) {
     let (snapshot, shown) = {
         let mut host = lock(&state.host);
         change(&mut host);
+        let wanted = host.wanted_model();
+        lock(&state.helper).want(wanted, host.captions_mut());
         (host.snapshot(), host.strip_shown())
     };
     publish(app, &snapshot, shown);
@@ -123,6 +138,77 @@ fn command_strip(app: &AppHandle, command: &str) {
     }
 }
 
+/// What a helper said, or that it has gone. Runs on the main thread.
+fn on_helper(app: &AppHandle, run: u64, output: Output) {
+    let state = app.state::<App>();
+    let Update { lines, status } = {
+        let mut host = lock(&state.host);
+        match output {
+            Output::Message(message) => host.captions_mut().receive(run, message),
+            Output::Ended => {
+                lock(&state.helper).ended(run);
+                host.captions_mut().ended(run)
+            }
+        }
+    };
+    // Lines have their own event: a full update would re-place the window for every word.
+    for line in &lines {
+        if let Err(e) = app.emit_to(STRIP, CAPTION_EVENT, line) {
+            eprintln!("[host] couldn't reach the strip: {e}");
+        }
+    }
+    if status {
+        update(app, |_| {});
+    }
+}
+
+/// The only command that captures the system's sound. Tests never build it.
+fn live_helper(program: PathBuf) -> impl Fn(settings::SpeechModel) -> helper::Command {
+    move |model| helper::Command {
+        program: program.clone(),
+        args: ["--system-audio", "--model", model.name()]
+            .map(str::to_owned)
+            .to_vec(),
+    }
+}
+
+/// The System Settings panes the app can send the user to.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Pane {
+    AudioPermission,
+    LanguagePack,
+}
+
+impl Pane {
+    fn url(self) -> &'static str {
+        match self {
+            Pane::AudioPermission => {
+                "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_AudioCapture"
+            }
+            Pane::LanguagePack => {
+                "x-apple.systempreferences:com.apple.Localization-Settings.extension"
+            }
+        }
+    }
+}
+
+fn open_pane(pane: Pane) {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    let opened = std::process::Command::new("/usr/bin/open")
+        .arg(pane.url())
+        .spawn();
+    match opened {
+        // Waited for on a thread, so it doesn't linger as a zombie.
+        Ok(mut child) => {
+            std::thread::spawn(move || child.wait());
+        }
+        Err(e) => eprintln!("[host] couldn't open System Settings: {e}"),
+    }
+}
+
 fn run_action(app: &AppHandle, action: Action) {
     match action {
         Action::ToggleCaptions => update(app, Host::toggle_captions),
@@ -154,6 +240,8 @@ fn run_menu_item(app: &AppHandle, id: &str) {
             });
         }
         tray::SETTINGS => open_settings(app, cc_overlay_shell::option_key_held()),
+        tray::AUDIO_PERMISSION => open_pane(Pane::AudioPermission),
+        tray::LANGUAGE_PACK => open_pane(Pane::LanguagePack),
         tray::QUIT => app.exit(0),
         _ => {}
     }
@@ -162,6 +250,17 @@ fn run_menu_item(app: &AppHandle, id: &str) {
 #[tauri::command]
 fn get_snapshot(state: State<'_, App>) -> Snapshot {
     lock(&state.host).snapshot()
+}
+
+/// The lines said before the strip was listening.
+#[tauri::command]
+fn get_captions(state: State<'_, App>) -> Vec<Line> {
+    lock(&state.host).captions().lines()
+}
+
+#[tauri::command]
+fn open_system_settings(pane: Pane) {
+    open_pane(pane);
 }
 
 #[tauri::command]
@@ -191,11 +290,20 @@ fn set_strip_height(app: AppHandle, height: f64) -> Result<(), String> {
 fn set_up(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
     let dir = app.path().app_data_dir()?;
-    let mut host = Host::start(dir, PluginRegistrar(handle.clone()));
-    let snapshot = host.snapshot();
-    let shown = host.strip_shown();
+    let host = Host::start(dir, PluginRegistrar(handle.clone()));
+    let helper = std::env::current_exe()?.with_file_name(HELPER);
+    let supervisor = Supervisor::new(live_helper(helper), {
+        let handle = handle.clone();
+        Arc::new(move |run, output| {
+            let app = handle.clone();
+            if let Err(e) = handle.run_on_main_thread(move || on_helper(&app, run, output)) {
+                eprintln!("[host] couldn't pass on what the helper said: {e}");
+            }
+        })
+    });
     app.manage(App {
         host: Mutex::new(host),
+        helper: Mutex::new(supervisor),
         strip_height: Mutex::new(200.0),
     });
 
@@ -207,7 +315,8 @@ fn set_up(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     if let Err(e) = app_menu(&handle).and_then(|menu| handle.set_menu(menu)) {
         eprintln!("[host] couldn't set the app menu, so Command-W and Command-Q won't work: {e}");
     }
-    publish(&handle, &snapshot, shown);
+    // Also starts the helper, as captions are wanted from the start.
+    update(&handle, |_| {});
     Ok(())
 }
 
@@ -286,6 +395,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_snapshot,
+            get_captions,
+            open_system_settings,
             change_setting,
             set_recording,
             set_strip_height
@@ -302,13 +413,31 @@ pub fn run() {
         app
     };
 
-    app.run(|_, _| {});
+    app.run(|app, event| {
+        // A crash or a kill skips this; the helper then stops as its stdin closes.
+        if let RunEvent::Exit = event {
+            lock(&app.state::<App>().helper).shut_down();
+        }
+    });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::cell::RefCell;
+
+    /// The names `openSystemSettings` in `client.ts` sends.
+    #[test]
+    fn the_windows_name_the_panes() {
+        let pane = |name: &str| serde_json::from_str::<Pane>(name).map(Pane::url);
+        assert!(
+            pane(r#""audioPermission""#)
+                .unwrap()
+                .ends_with("AudioCapture")
+        );
+        assert!(pane(r#""languagePack""#).unwrap().contains("Localization"));
+        assert!(pane(r#""file:///tmp""#).is_err());
+    }
 
     #[test]
     fn a_failing_step_does_not_stop_the_later_ones() {

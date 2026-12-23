@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeDevCommand": "bun run --cwd ../.. build:helper && bun run dev",
+    "beforeBuildCommand": "bun run --cwd ../.. build:helper && bun run build"
+  },
+  "bundle": {
+    "externalBin": ["binaries/cc-helper"],
+    "macOS": {
+      "minimumSystemVersion": "26.0",
+      "signingIdentity": "-",
+      "hardenedRuntime": false
+    }
+  }
+}

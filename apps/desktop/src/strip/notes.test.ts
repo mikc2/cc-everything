@@ -1,0 +1,49 @@
+import { expect, test } from "bun:test";
+import type { CaptionStatus } from "../host/snapshot.ts";
+import { statusNotes } from "./notes.ts";
+
+const listening: CaptionStatus = { phase: "listening", silent: false, translator: "ready", problem: null };
+const said = (status: Partial<CaptionStatus>, translation = true, lines = 2) =>
+  statusNotes({ ...listening, ...status }, translation, lines)
+    .map((note) => note.text)
+    .join(" ");
+
+test("nothing is said while captions are coming through", () => {
+  expect(said({})).toBe("");
+  expect(said({}, true, 0)).toBe("Listening for speech…");
+});
+
+test("silence says how to check the permission", () => {
+  expect(said({ silent: true })).toContain("Hearing nothing");
+  expect(said({ silent: true })).toContain("System Audio Recording Only");
+  expect(statusNotes({ ...listening, silent: true }, true, 0)[0]?.pane).toBe("audioPermission");
+});
+
+test("a missing language pack is explained only if Chinese is wanted", () => {
+  expect(said({ translator: "languagePackMissing" })).toContain("Translation Languages");
+  expect(said({ translator: "languagePackMissing" }, false)).toBe("");
+  expect(said({ translator: "unavailable" })).toContain("continue in English");
+});
+
+test("both can be told at once", () => {
+  expect(statusNotes({ ...listening, silent: true, translator: "languagePackMissing" }, true, 0)).toHaveLength(2);
+});
+
+test("a failure says why and what to do, and nothing stale besides", () => {
+  const text = said({ phase: "failed", problem: "It broke.", translator: "languagePackMissing" });
+  expect(text).toContain("It broke.");
+  expect(text).toContain("Start captions");
+  expect(text).not.toContain("language pack");
+});
+
+test("a problem while listening is told, and gone once it clears", () => {
+  const text = said({ problem: "Speech recognition keeps failing." });
+  expect(text).toContain("Speech recognition keeps failing.");
+  expect(text).toContain("Start captions");
+  expect(text).not.toContain("stopped working");
+  expect(said({ problem: null })).toBe("");
+});
+
+test("stopped captions have nothing to say", () => {
+  expect(said({ phase: "off", translator: null })).toBe("");
+});

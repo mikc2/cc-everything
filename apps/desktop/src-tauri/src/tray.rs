@@ -1,6 +1,7 @@
 //! The menu bar icon and its menu. They are redrawn only when something they
 //! show changes, so an open menu isn't swapped out from under the user.
 
+use crate::captions::{Phase, TranslatorState};
 use crate::host::Snapshot;
 use crate::shortcuts::Shortcuts;
 use std::sync::{Mutex, PoisonError};
@@ -15,6 +16,8 @@ pub const TOGGLE_STRIP: &str = "toggle-strip";
 pub const SCROLL_BACK: &str = "scroll-back";
 pub const TRANSLATION: &str = "translation";
 pub const SETTINGS: &str = "settings";
+pub const AUDIO_PERMISSION: &str = "audio-permission";
+pub const LANGUAGE_PACK: &str = "language-pack";
 pub const QUIT: &str = "quit";
 
 /// Everything the icon and menu show.
@@ -24,6 +27,9 @@ struct Contents {
     strip_visible: bool,
     translation: bool,
     keys: Shortcuts,
+    phase: Phase,
+    silent: bool,
+    pack_missing: bool,
 }
 
 impl Contents {
@@ -33,6 +39,10 @@ impl Contents {
             strip_visible: snapshot.session.strip_visible,
             translation: snapshot.settings.translation,
             keys: snapshot.settings.shortcuts.clone(),
+            phase: snapshot.captions.phase,
+            silent: snapshot.captions.silent,
+            pack_missing: snapshot.settings.translation
+                && snapshot.captions.translator == Some(TranslatorState::LanguagePackMissing),
         }
     }
 }
@@ -101,10 +111,12 @@ fn build_menu<R: Runtime>(
         MenuItem::with_id(app, id, text, enabled, accelerator.filter(|_| shortcuts))
     };
     let shown = contents.running && contents.strip_visible;
-    let status = if contents.running {
-        "Showing sample captions"
-    } else {
-        "Sample captions stopped"
+    let status = match contents.phase {
+        Phase::Off | Phase::Ended => "Captions stopped",
+        Phase::Loading | Phase::Downloading => "Starting captions…",
+        Phase::Listening if contents.silent => "Hearing nothing",
+        Phase::Listening => "Captioning system audio",
+        Phase::Failed => "Captions failed: stop and start again",
     };
     let run = if contents.running {
         "Stop captions"
@@ -116,7 +128,7 @@ fn build_menu<R: Runtime>(
     } else {
         "Show caption strip"
     };
-    Menu::with_items(
+    let menu = Menu::with_items(
         app,
         &[
             &item("status", status, false, None)?,
@@ -136,7 +148,27 @@ fn build_menu<R: Runtime>(
             &item(SETTINGS, "Settings…", true, Some("CmdOrCtrl+,"))?,
             &item(QUIT, "Quit CC Everything", true, Some("CmdOrCtrl+Q"))?,
         ],
-    )
+    )?;
+    // Offered only when they would help, right under the status line.
+    let mut after_status = 1;
+    for (wanted, id, text) in [
+        (
+            contents.silent,
+            AUDIO_PERMISSION,
+            "Open audio permission settings…",
+        ),
+        (
+            contents.pack_missing,
+            LANGUAGE_PACK,
+            "Install Chinese translation…",
+        ),
+    ] {
+        if wanted {
+            menu.insert(&item(id, text, true, None)?, after_status)?;
+            after_status += 1;
+        }
+    }
+    Ok(menu)
 }
 
 /// "CC" cut out of a rounded block. A template image: macOS uses only the alpha

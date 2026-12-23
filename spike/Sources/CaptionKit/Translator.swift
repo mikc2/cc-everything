@@ -18,11 +18,13 @@ extension Translator {
 public enum TranslationProblem: Error, Equatable, CustomStringConvertible {
   /// Why the translator cannot do this, in words for the user.
   case unavailable(String)
+  /// The language pack is missing. The user can install it, so it is worth trying again.
+  case notInstalled(String)
   case timedOut(Double)
 
   public var description: String {
     switch self {
-    case .unavailable(let why): why
+    case .unavailable(let why), .notInstalled(let why): why
     case .timedOut(let seconds): String(format: "no answer after %g seconds", seconds)
     }
   }

@@ -5,6 +5,8 @@ const COMMANDS: &[&str] = &[
     "change_setting",
     "set_recording",
     "set_strip_height",
+    "get_captions",
+    "open_system_settings",
 ];
 
 fn main() {
