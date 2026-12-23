@@ -1,0 +1,132 @@
+html,
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+
+/* The strip window is see-through; only the strip itself paints. */
+html.strip-window,
+.strip-window body {
+  background: transparent;
+  overflow: hidden;
+  cursor: default;
+  user-select: none;
+}
+
+/* If the screen is too short for the strip, lose the oldest line, not the newest. */
+.strip-window #root {
+  position: fixed;
+  inset: auto 0 0 0;
+}
+
+.strip {
+  box-sizing: border-box;
+  padding: 16px 24px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  /* Keeps the words readable when the background is see-through. */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 4px rgba(0, 0, 0, 0.85);
+}
+
+.sample-label {
+  font-size: 11px;
+  color: #c4c4ca;
+}
+
+html.settings-window {
+  color-scheme: light;
+  background: #f0f0f3;
+  color: #1d1d1f;
+}
+
+.settings {
+  padding: 18px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.group h2 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #55555a;
+}
+
+.rows {
+  background: #ffffff;
+  border-radius: 10px;
+}
+
+.rows > * + * {
+  border-top: 1px solid #e3e3e6;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.row.radio {
+  gap: 12px;
+}
+
+.row.radio span:first-of-type {
+  flex: 1;
+}
+
+.row input[type="range"] {
+  width: 200px;
+}
+
+.row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+
+.row select,
+.row button {
+  font: inherit;
+}
+
+.row button {
+  padding: 4px 12px;
+  border: 1px solid #b8b8bf;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.note,
+.footnote {
+  font-size: 12px;
+  color: #55555a;
+}
+
+.footnote,
+.error,
+.warning {
+  margin: 0;
+}
+
+.error,
+.warning {
+  font-size: 12px;
+}
+
+.shortcut > p {
+  padding: 0 16px 8px;
+}
+
+.error {
+  color: #b3261e;
+}
+
+.warning {
+  color: #7a5200;
+}

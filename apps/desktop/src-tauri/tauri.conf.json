@@ -10,7 +10,34 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "label": "main", "title": "CC Everything", "width": 800, "height": 300 }],
+    "windows": [
+      {
+        "label": "strip",
+        "title": "CC Everything captions",
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "visibleOnAllWorkspaces": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "visible": false,
+        "resizable": false,
+        "focus": false,
+        "focusable": false,
+        "width": 900,
+        "height": 200
+      },
+      {
+        "label": "settings",
+        "title": "CC Everything Settings",
+        "visible": false,
+        "maximizable": false,
+        "minimizable": false,
+        "width": 640,
+        "height": 700,
+        "center": true
+      }
+    ],
     "security": { "csp": null }
   },
   "bundle": {
