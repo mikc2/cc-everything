@@ -13,6 +13,8 @@ export interface CaptionLine {
   translation: string | null;
   /** True once the text will not change again. */
   final: boolean;
+  /** Seconds from hearing the end of the text to having it, if the source says. */
+  lag?: number;
 }
 
 type Position =
@@ -29,9 +31,12 @@ export interface CaptionState {
 }
 
 export type CaptionEvent =
-  | { kind: "partial"; id: string; text: string }
-  | { kind: "final"; id: string; text: string }
+  | { kind: "partial"; id: string; text: string; lag?: number }
+  | { kind: "final"; id: string; text: string; lag?: number }
+  /** Empty text means there will be no translation. */
   | { kind: "translation"; id: string; text: string }
+  /** A line that turned out to have no words. */
+  | { kind: "remove"; id: string }
   | { kind: "scrollBack"; held: number }
   | { kind: "returnToLive" };
 
@@ -47,7 +52,9 @@ export function captionsReducer(state: CaptionState, event: CaptionEvent): Capti
   switch (event.kind) {
     case "partial":
     case "final":
-      return writeText(state, event.id, event.text, event.kind === "final");
+      return writeText(state, event.id, event.text, event.kind === "final", event.lag);
+    case "remove":
+      return remove(state, event.id);
     case "translation": {
       const index = state.lines.findIndex((line) => line.id === event.id);
       if (index < 0) return state;
@@ -80,15 +87,30 @@ export function captionView(state: CaptionState, held: number): CaptionView {
   };
 }
 
-function writeText(state: CaptionState, id: string, text: string, final: boolean): CaptionState {
+function writeText(state: CaptionState, id: string, text: string, final: boolean, lag: number | undefined): CaptionState {
   const index = state.lines.findIndex((line) => line.id === id);
+  const said = lag === undefined ? { text, final } : { text, final, lag };
   if (index < 0) {
     if (state.trimmed.includes(id)) return state;
-    return trim({ ...state, lines: [...state.lines, { id, text, final, translation: null }] });
+    return trim({ ...state, lines: [...state.lines, { id, ...said, translation: null }] });
   }
   // A late partial must not rewrite a finished line.
   if (state.lines[index]?.final && !final) return state;
-  return { ...state, lines: state.lines.map((line, i) => (i === index ? { ...line, text, final } : line)) };
+  return { ...state, lines: state.lines.map((line, i) => (i === index ? { ...line, ...said } : line)) };
+}
+
+/** Drops a line. A scrolled-back view that was holding on to it holds the line above instead. */
+function remove(state: CaptionState, id: string): CaptionState {
+  const index = indexOfLine(state.lines, id);
+  if (index < 0) return state;
+  const lines = state.lines.filter((line) => line.id !== id);
+  const { position } = state;
+  if (position.kind === "live") return { ...state, lines };
+  const near = lines[Math.max(0, index - 1)]?.id;
+  const anchorId = position.anchorId === id ? near : position.anchorId;
+  const liveEdgeId = position.liveEdgeId === id ? near : position.liveEdgeId;
+  if (anchorId === undefined || liveEdgeId === undefined) return { ...state, lines, position: { kind: "live" } };
+  return { ...state, lines, position: { kind: "scrolledBack", anchorId, liveEdgeId } };
 }
 
 /** Holds history to its limit, unless the reader is scrolled back in it. */

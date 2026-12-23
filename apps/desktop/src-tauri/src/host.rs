@@ -1,7 +1,8 @@
 //! The one owner of settings and session state. Every change goes through here;
 //! windows and the tray only ever receive a `Snapshot`.
 
-use crate::settings::{self, Position, Settings, SpeechModel, Store, Translator};
+use crate::captions::{Captions, Status};
+use crate::settings::{self, Position, Settings, SpeechModel, Store};
 use crate::shortcuts::{Action, Registrar, Registration};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -19,7 +20,6 @@ pub enum Change {
     ClickThrough(bool),
     Shortcut { action: Action, accelerator: String },
     SpeechModel(SpeechModel),
-    Translator(Translator),
     ShowLag(bool),
 }
 
@@ -27,7 +27,7 @@ pub enum Change {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Session {
-    /// Sample captions are being played.
+    /// Captions are wanted, so the speech helper should be running.
     pub running: bool,
     pub strip_visible: bool,
     pub developer_open: bool,
@@ -43,6 +43,8 @@ pub struct Snapshot {
     pub platform: &'static str,
     pub settings: Settings,
     pub session: Session,
+    /// How captioning is going.
+    pub captions: Status,
     pub shortcut_errors: BTreeMap<Action, String>,
 }
 
@@ -53,6 +55,7 @@ pub struct Host<R> {
     shortcuts: Registration<R>,
     recording: bool,
     revision: u64,
+    captions: Captions,
 }
 
 impl<R: Registrar> Host<R> {
@@ -78,6 +81,7 @@ impl<R: Registrar> Host<R> {
             shortcuts,
             recording: false,
             revision: 0,
+            captions: Captions::default(),
         }
     }
 
@@ -92,12 +96,26 @@ impl<R: Registrar> Host<R> {
             platform: std::env::consts::OS,
             settings: self.settings.clone(),
             session,
+            captions: self.captions.status().clone(),
             shortcut_errors: self.shortcuts.errors(),
         }
     }
 
     pub fn settings(&self) -> &Settings {
         &self.settings
+    }
+
+    pub fn captions(&self) -> &Captions {
+        &self.captions
+    }
+
+    pub fn captions_mut(&mut self) -> &mut Captions {
+        &mut self.captions
+    }
+
+    /// The speech model to be captioning with now, if any.
+    pub fn wanted_model(&self) -> Option<SpeechModel> {
+        self.session.running.then_some(self.settings.speech_model)
     }
 
     /// The strip is on screen only while captions run and it isn't hidden.
@@ -117,7 +135,6 @@ impl<R: Registrar> Host<R> {
             Change::Background(percent) => next.background = percent,
             Change::ClickThrough(on) => next.click_through = on,
             Change::SpeechModel(model) => next.speech_model = model,
-            Change::Translator(translator) => next.translator = translator,
             Change::ShowLag(on) => next.show_lag = on,
             Change::Shortcut {
                 action,
@@ -346,6 +363,20 @@ mod tests {
         assert!(!host.strip_shown());
         host.toggle_captions();
         assert!(!host.strip_shown());
+    }
+
+    #[test]
+    fn a_helper_is_wanted_only_while_captions_run() {
+        let dir = TempDir::new();
+        let mut host = Host::start(dir.0.clone(), Fake::default());
+        assert_eq!(host.wanted_model(), Some(SpeechModel::Medium));
+        host.change(Change::SpeechModel(SpeechModel::Small));
+        assert_eq!(host.wanted_model(), Some(SpeechModel::Small));
+        // Hiding the strip keeps captioning, so scroll-back misses nothing.
+        host.toggle_strip();
+        assert_eq!(host.wanted_model(), Some(SpeechModel::Small));
+        host.toggle_captions();
+        assert_eq!(host.wanted_model(), None);
     }
 
     #[test]

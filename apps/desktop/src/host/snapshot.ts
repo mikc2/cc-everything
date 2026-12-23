@@ -8,7 +8,18 @@ export type Action = (typeof actions)[number];
 
 export const positions = ["bottom", "top"] as const;
 export const speechModels = ["tiny", "small", "medium"] as const;
-export const translators = ["opusMt", "apple"] as const;
+export const phases = ["off", "loading", "downloading", "listening", "ended", "failed"] as const;
+export const translatorStates = ["ready", "languagePackMissing", "unavailable"] as const;
+
+/** How captioning is going (`Status` in src-tauri/src/captions.rs). */
+export interface CaptionStatus {
+  phase: (typeof phases)[number];
+  /** Nothing at all has been heard since listening began. */
+  silent: boolean;
+  /** Null until the helper says. */
+  translator: (typeof translatorStates)[number] | null;
+  problem: string | null;
+}
 
 export interface Settings {
   translation: boolean;
@@ -19,7 +30,6 @@ export interface Settings {
   clickThrough: boolean;
   shortcuts: Record<Action, string>;
   speechModel: (typeof speechModels)[number];
-  translator: (typeof translators)[number];
   showLag: boolean;
 }
 
@@ -28,6 +38,7 @@ export interface Snapshot {
   platform: string;
   settings: Settings;
   session: { running: boolean; stripVisible: boolean; developerOpen: boolean; notice: string | null };
+  captions: CaptionStatus;
   shortcutErrors: Partial<Record<Action, string>>;
 }
 
@@ -37,6 +48,7 @@ export function parseSnapshot(input: unknown): Snapshot {
   const shortcuts = record(settings.shortcuts, "shortcuts");
   const session = record(root.session, "session");
   const errors = record(root.shortcutErrors, "shortcutErrors");
+  const captions = record(root.captions, "captions");
 
   const shortcutErrors: Partial<Record<Action, string>> = {};
   for (const action of actions) {
@@ -60,7 +72,6 @@ export function parseSnapshot(input: unknown): Snapshot {
         returnLive: text(shortcuts.returnLive, "returnLive"),
       },
       speechModel: oneOf(speechModels, settings.speechModel, "speechModel"),
-      translator: oneOf(translators, settings.translator, "translator"),
       showLag: flag(settings.showLag, "showLag"),
     },
     session: {
@@ -69,8 +80,40 @@ export function parseSnapshot(input: unknown): Snapshot {
       developerOpen: flag(session.developerOpen, "developerOpen"),
       notice: session.notice === null ? null : text(session.notice, "notice"),
     },
+    captions: {
+      phase: oneOf(phases, captions.phase, "phase"),
+      silent: flag(captions.silent, "silent"),
+      translator: captions.translator === null ? null : oneOf(translatorStates, captions.translator, "translator"),
+      problem: captions.problem === null ? null : text(captions.problem, "problem"),
+    },
     shortcutErrors,
   };
+}
+
+/** One caption line as the host holds it (`Line` in src-tauri/src/captions.rs). */
+export interface HostLine {
+  id: string;
+  text: string;
+  /** Null while still to come, empty if there will be none. */
+  translation: string | null;
+  final: boolean;
+  lag: number;
+}
+
+export function parseLine(input: unknown): HostLine {
+  const line = record(input, "caption");
+  return {
+    id: text(line.id, "id"),
+    text: text(line.text, "text"),
+    translation: line.translation === null ? null : text(line.translation, "translation"),
+    final: flag(line.final, "final"),
+    lag: number(line.lag, "lag"),
+  };
+}
+
+export function parseLines(input: unknown): HostLine[] {
+  if (!Array.isArray(input)) throw invalid("caption list");
+  return input.map(parseLine);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

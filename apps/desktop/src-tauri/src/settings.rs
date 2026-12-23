@@ -21,7 +21,6 @@ pub enum Position {
     Top,
 }
 
-/// Stored only: no speech model is wired up yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SpeechModel {
@@ -30,12 +29,15 @@ pub enum SpeechModel {
     Medium,
 }
 
-/// Stored only: no translator is wired up yet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Translator {
-    OpusMt,
-    Apple,
+impl SpeechModel {
+    /// What the helper calls it.
+    pub fn name(self) -> &'static str {
+        match self {
+            SpeechModel::Tiny => "tiny",
+            SpeechModel::Small => "small",
+            SpeechModel::Medium => "medium",
+        }
+    }
 }
 
 /// A missing field takes its default, so an older file still loads.
@@ -50,7 +52,6 @@ pub struct Settings {
     pub click_through: bool,
     pub shortcuts: Shortcuts,
     pub speech_model: SpeechModel,
-    pub translator: Translator,
     pub show_lag: bool,
 }
 
@@ -65,7 +66,6 @@ impl Default for Settings {
             click_through: true,
             shortcuts: Shortcuts::default(),
             speech_model: SpeechModel::Medium,
-            translator: Translator::OpusMt,
             show_lag: false,
         }
     }
@@ -345,6 +345,19 @@ pub mod tests {
         let shortcuts = parse(saved).unwrap().shortcuts;
         assert_eq!(shortcuts.scroll_back, "control+alt+KeyK");
         assert_eq!(shortcuts.return_live, "alt+super+KeyJ");
+    }
+
+    /// Phase 4 saved a choice of translator. It must not spoil the rest.
+    #[test]
+    fn a_file_with_the_old_translator_choice_keeps_its_other_settings() {
+        for translator in ["opusMt", "apple"] {
+            let saved = format!(r#"{{"linesHeld":5,"translator":"{translator}"}}"#);
+            let dir = TempDir::new();
+            fs::write(dir.0.join(FILE_NAME), saved).unwrap();
+            let loaded = load(&dir.0);
+            assert_eq!(loaded.settings.lines_held, 5);
+            assert_eq!(loaded.notice, None);
+        }
     }
 
     #[test]

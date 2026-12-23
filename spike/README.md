@@ -92,8 +92,12 @@ The second also runs the tests that need the model (downloaded on first use) and
 
 - `Sources/CaptionKit`: `AudioSource` with two adapters (`SystemAudioTap`, `WavFileSource`),
   `Captioner` (audio in, `CaptionEvent` out), `SignalMonitor` and `AudioTimeline`.
-  `Translator` has two adapters, `AppleTranslator` and `OpusTranslator`; `TranslationQueue` runs
-  one of them over final lines in order.
+  `Translator` is implemented by `AppleTranslator` here; `TranslationQueue` runs a translator over
+  final lines in order.
+- `Sources/cc-helper`: what the desktop app runs. It takes `--system-audio` or `--file x.wav`
+  (there is no default), writes one JSON line per event and stops when its stdin closes.
+  `build-helper.sh` builds it and puts it where Tauri looks for it.
+- `Sources/OpusKit`: the Opus-MT adapter and the options of `captions`. The app does not link it.
 - `Sources/captions`: the command-line tool.
 - `translator`: the Opus-MT helper, its setup script, pinned dependencies and a stub for tests.
 

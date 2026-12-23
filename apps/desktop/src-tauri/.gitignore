@@ -1,2 +1,5 @@
 /target/
 /gen/schemas
+
+# The speech helper, built by spike/build-helper.sh
+/binaries/

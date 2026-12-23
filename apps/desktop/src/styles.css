@@ -30,8 +30,9 @@ html.strip-window,
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 4px rgba(0, 0, 0, 0.85);
 }
 
-.sample-label {
-  font-size: 11px;
+.status-note {
+  font-size: 13px;
+  line-height: 1.4;
   color: #c4c4ca;
 }
 
@@ -117,6 +118,27 @@ html.settings-window {
 .error,
 .warning {
   font-size: 12px;
+}
+
+.attention {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 16px;
+  font-size: 13px;
+}
+
+.attention p {
+  margin: 0;
+}
+
+.attention button {
+  font: inherit;
+  padding: 4px 12px;
+  border: 1px solid #b8b8bf;
+  border-radius: 6px;
+  background: #ffffff;
 }
 
 .shortcut > p {

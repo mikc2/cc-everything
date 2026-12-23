@@ -40,22 +40,31 @@ public final class Captioner: @unchecked Sendable {
   /// Downloads the model if needed (to the user's cache) and loads it.
   ///
   /// `idleSilence` closes a line whose audio stops arriving, as happens when a player pauses.
+  /// Throws ``SpeechModelProblem`` if the model cannot be had.
   public static func load(
     model: CaptionModel,
     idleSilence: Bool = true,
+    cacheDirectory: URL? = nil,
+    download: URLSessionConfiguration = .speechModelDownload,
     onDownload: (@Sendable (String) -> Void)? = nil,
     onError: @escaping @Sendable (String) -> Void = { _ in },
     onEvent: @escaping @Sendable (CaptionEvent) -> Void
   ) async throws -> Captioner {
-    let transcriber = try await Transcriber.load(
-      language: "en", modelArch: model.arch,
-      options: [
-        TranscriberOption(name: "return_audio_data", value: "false"),
-        // The engine has a second 0.5 s gate of its own. Small chunks can fall just short of
-        // it and wait another half second, so only the stream's `updateInterval` should decide.
-        TranscriberOption(name: "transcription_interval", value: "0.2"),
-      ],
-      onProgress: { onDownload?($0.relativePath) })
+    let transcriber: Transcriber
+    do {
+      transcriber = try await Transcriber.load(
+        language: "en", modelArch: model.arch, cacheDirectory: cacheDirectory,
+        options: [
+          TranscriberOption(name: "return_audio_data", value: "false"),
+          // The engine has a second 0.5 s gate of its own. Small chunks can fall just short of
+          // it and wait another half second, so only the stream's `updateInterval` should decide.
+          TranscriberOption(name: "transcription_interval", value: "0.2"),
+        ],
+        downloader: AssetDownloader(session: URLSession(configuration: download)),
+        onProgress: { onDownload?($0.relativePath) })
+    } catch {
+      throw SpeechModelProblem(error)
+    }
     return try Captioner(
       transcriber: transcriber, idleSilence: idleSilence, onError: onError, onEvent: onEvent)
   }

@@ -4,14 +4,35 @@ import type { CaptionView } from "./captions.ts";
 import { TextStrip } from "./TextStrip.tsx";
 
 const line = { id: "1", text: "Meet me at nine.", translation: null, final: true };
-const draw = (view: CaptionView, showTranslation = true) =>
+const draw = (view: CaptionView, showTranslation = true, awaitTranslation = true, showLag = false) =>
   renderToStaticMarkup(
-    <TextStrip view={view} showTranslation={showTranslation} textSize={23} translationLang="zh-Hant" returnHint="Down: return to live" />,
+    <TextStrip
+      view={view}
+      showTranslation={showTranslation}
+      awaitTranslation={awaitTranslation}
+      textSize={23}
+      translationLang="zh-Hant"
+      returnHint="Down: return to live"
+      showLag={showLag}
+    />,
   );
 
 test("a line still waiting for its translation shows a placeholder", () => {
   expect(draw({ kind: "live", lines: [line] })).toContain("…");
   expect(draw({ kind: "live", lines: [line] }, false)).not.toContain("zh-Hant");
+});
+
+test("a line that will get no translation leaves no room for one", () => {
+  expect(draw({ kind: "live", lines: [{ ...line, translation: "" }] })).not.toContain("zh-Hant");
+  expect(draw({ kind: "live", lines: [line] }, true, false)).not.toContain("zh-Hant");
+  // One that did arrive still shows when no more are coming.
+  expect(draw({ kind: "live", lines: [{ ...line, translation: "九點見。" }] }, true, false)).toContain("九點見。");
+});
+
+test("lag is shown per finished line, and only when asked for", () => {
+  const lines = [{ ...line, lag: 0.44 }, { id: "2", text: "so", translation: null, final: false, lag: 0.2 }];
+  expect(draw({ kind: "live", lines }, true, true, true).match(/lag [\d.]+ s/g)).toEqual(["lag 0.4 s"]);
+  expect(draw({ kind: "live", lines })).not.toContain("lag ");
 });
 
 test("scrolled back shows both counts and a text hint, never a button", () => {

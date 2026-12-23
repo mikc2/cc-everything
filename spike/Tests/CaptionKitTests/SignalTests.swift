@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import CaptionKit
+@testable import OpusKit
 
 private func chunk(_ value: Float, at time: Double) -> AudioChunk {
   AudioChunk(samples: [Float](repeating: value, count: 1600), sampleRate: 16_000, time: time)

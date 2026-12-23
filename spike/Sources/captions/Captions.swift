@@ -1,5 +1,6 @@
 import CaptionKit
 import Foundation
+import OpusKit
 
 private func note(_ message: String) {
   FileHandle.standardError.write(Data((message + "\n").utf8))

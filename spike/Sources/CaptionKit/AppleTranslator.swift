@@ -27,7 +27,7 @@ public enum AppleTranslator {
     case .installed:
       break
     case .supported:
-      throw TranslationProblem.unavailable(
+      throw TranslationProblem.notInstalled(
         "the English to \(target.name) language pack is not installed; \(installHint(target))")
     default:
       throw TranslationProblem.unavailable(
@@ -59,7 +59,7 @@ public enum AppleTranslator {
       do {
         return try await session.translate(english).targetText
       } catch TranslationError.notInstalled {
-        throw TranslationProblem.unavailable(
+        throw TranslationProblem.notInstalled(
           "the language pack is not installed; \(installHint(target))")
       }
     }
