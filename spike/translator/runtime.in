@@ -1,0 +1,4 @@
+# Regenerate with: uv pip compile --python-version 3.12 --python-platform aarch64-apple-darwin --generate-hashes --no-header runtime.in -o requirements.txt
+ctranslate2==4.9.4
+sentencepiece==0.2.1
+opencc==1.4.2

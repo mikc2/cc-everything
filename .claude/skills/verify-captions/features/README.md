@@ -17,5 +17,6 @@ What a user of `captions` can do. Set up as in [../SKILL.md](../SKILL.md): build
 - [Caption a file](./caption-file.md)
 - [Stop and summary](./stop-and-summary.md)
 - [Models and options](./models-and-options.md)
+- [Translation](./translation.md)
 - [Caption system audio](./system-audio.md) (needs the owner)
 - [Netflix check](./netflix-check.md) (only the owner can run it)

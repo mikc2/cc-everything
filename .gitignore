@@ -16,7 +16,9 @@ models
 CLAUDE.md
 HANDOFF.md
 docs/
+.scratch/
 .claude-mem.json
 .claude/settings.local.json
+.claude/worktrees/
 .env
 .env.*
