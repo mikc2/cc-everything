@@ -1,0 +1,16 @@
+[package]
+name = "cc-everything"
+version = "0.1.0"
+description = "Live captions for anything playing on the computer"
+edition = "2024"
+
+[lib]
+# The _lib suffix keeps the library name distinct from the binary (needed on Windows).
+name = "cc_everything_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
