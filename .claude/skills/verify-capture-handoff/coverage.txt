@@ -1,0 +1,2 @@
+de7846092e590f3bb5d699d3e2fed7836fb4709b spike/Sources/CaptionKit/SampleRing.swift
+ff80621ee0e3caa8e357cf030bb2130b96923715 spike/Sources/CaptionKit/SystemAudioTap.swift

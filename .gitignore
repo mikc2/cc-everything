@@ -10,6 +10,7 @@ models
 # System and log files
 .DS_Store
 *.log
+*.swp
 
 # Local only
 CLAUDE.md
