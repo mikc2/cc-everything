@@ -12,7 +12,12 @@
     "build": "bun run --filter @cc-everything/desktop build",
     "typecheck": "bun run --filter '*' typecheck",
     "lint": "bun run lint:rust && bun run lint:swift",
-    "lint:rust": "cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --check && cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings",
-    "lint:swift": "if [ -d spike ]; then swift format lint --strict --recursive spike/Sources; else echo \"lint:swift skipped, no spike/ yet\"; fi"
+    "lint:rust": "cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --all --check && cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml -p cc-everything -p cc-overlay-shell --all-targets -- -D warnings",
+    "lint:swift": "if [ -d spike ]; then swift format lint --strict --recursive spike/Sources; else echo \"lint:swift skipped, no spike/ yet\"; fi",
+    "test": "bun test && bun run test:rust",
+    "test:rust": "cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml -p cc-everything -p cc-overlay-shell"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0"
   }
 }

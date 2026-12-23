@@ -1,0 +1,83 @@
+import type { CSSProperties, ReactNode } from "react";
+import type { CaptionLine, CaptionView } from "./captions.ts";
+
+export interface TextStripProps {
+  view: CaptionView;
+  showTranslation: boolean;
+  /** Size of the first line in px; the translation is one px smaller. */
+  textSize: number;
+  translationLang: string;
+  /** How to get back, shown while scrolled back. Text only: clicks pass through the strip. */
+  returnHint: string;
+  /** A small note under each finished line, such as its lag. */
+  lineNote?: string;
+}
+
+/** The held caption lines, each with its translation, and the scroll-back header. */
+export function TextStrip({ view, showTranslation, textSize, translationLang, returnHint, lineNote }: TextStripProps): ReactNode {
+  return (
+    <div style={column(12)}>
+      {view.kind === "scrolledBack" && (
+        <div style={header}>
+          <span style={{ color: "#ffffff", fontWeight: 600 }}>
+            Scrolled back {count(view.linesBack, "line")} · {view.newBelow} new below
+          </span>
+          <span style={{ color: "#c4c4ca" }}>{returnHint}</span>
+        </div>
+      )}
+      {view.lines.map((line, index) => (
+        <Row
+          key={line.id}
+          line={line}
+          // In the live view everything above the newest line is dimmed.
+          dim={view.kind === "live" && index < view.lines.length - 1}
+          showTranslation={showTranslation}
+          textSize={textSize}
+          translationLang={translationLang}
+          note={line.final ? lineNote : undefined}
+        />
+      ))}
+    </div>
+  );
+}
+
+interface RowProps {
+  line: CaptionLine;
+  dim: boolean;
+  showTranslation: boolean;
+  textSize: number;
+  translationLang: string;
+  note: string | undefined;
+}
+
+function Row({ line, dim, showTranslation, textSize, translationLang, note }: RowProps): ReactNode {
+  return (
+    <div style={column(2)}>
+      <div style={{ fontSize: textSize, lineHeight: 1.3, color: dim ? "#d0d0d4" : "#ffffff" }}>{line.text}</div>
+      {showTranslation && (
+        <div lang={translationLang} style={{ fontSize: textSize - 1, lineHeight: 1.35, color: dim ? "#d9c88a" : "#ffe08a" }}>
+          {line.translation ?? "…"}
+        </div>
+      )}
+      {note !== undefined && <div style={{ fontSize: 11, color: "#9fd0ff" }}>{note}</div>}
+    </div>
+  );
+}
+
+function count(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
+function column(gap: number): CSSProperties {
+  return { display: "flex", flexDirection: "column", gap };
+}
+
+const header: CSSProperties = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: 16,
+  borderBottom: "1px solid #55555c",
+  paddingBottom: 8,
+  fontSize: 14,
+};

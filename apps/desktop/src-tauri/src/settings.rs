@@ -1,0 +1,370 @@
+//! The saved settings: their shape, their rules and the file they live in.
+
+use crate::shortcuts::Shortcuts;
+use serde::{Deserialize, Serialize};
+use std::ops::RangeInclusive;
+use std::path::{Path, PathBuf};
+use std::{fs, io};
+
+pub const FILE_NAME: &str = "settings.json";
+pub const CORRUPT_FILE_NAME: &str = "settings.corrupt.json";
+
+const LINES_HELD: RangeInclusive<u8> = 2..=6;
+const TEXT_SIZE: RangeInclusive<u8> = 16..=30;
+/// Strip background opacity in percent.
+const BACKGROUND: RangeInclusive<u8> = 0..=100;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Position {
+    Bottom,
+    Top,
+}
+
+/// Stored only: no speech model is wired up yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SpeechModel {
+    Tiny,
+    Small,
+    Medium,
+}
+
+/// Stored only: no translator is wired up yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Translator {
+    OpusMt,
+    Apple,
+}
+
+/// A missing field takes its default, so an older file still loads.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    pub translation: bool,
+    pub lines_held: u8,
+    pub text_size: u8,
+    pub position: Position,
+    pub background: u8,
+    pub click_through: bool,
+    pub shortcuts: Shortcuts,
+    pub speech_model: SpeechModel,
+    pub translator: Translator,
+    pub show_lag: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            translation: true,
+            lines_held: 3,
+            text_size: 23,
+            position: Position::Bottom,
+            background: 55,
+            click_through: true,
+            shortcuts: Shortcuts::default(),
+            speech_model: SpeechModel::Medium,
+            translator: Translator::OpusMt,
+            show_lag: false,
+        }
+    }
+}
+
+impl Settings {
+    pub fn validate(&self) -> Result<(), String> {
+        check("Lines on screen", self.lines_held, LINES_HELD)?;
+        check("Text size", self.text_size, TEXT_SIZE)?;
+        check("Background strength", self.background, BACKGROUND)?;
+        self.shortcuts.validate()
+    }
+}
+
+fn check(name: &str, value: u8, range: RangeInclusive<u8>) -> Result<(), String> {
+    if range.contains(&value) {
+        return Ok(());
+    }
+    Err(format!(
+        "{name} must be from {} to {}, not {value}.",
+        range.start(),
+        range.end()
+    ))
+}
+
+fn parse(bytes: &[u8]) -> Result<Settings, String> {
+    let value: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+    // serde would also read a struct from a list, taking `[]` for all defaults.
+    if !value.is_object() {
+        return Err("not a settings object".into());
+    }
+    let mut settings: Settings = serde_json::from_value(value).map_err(|e| e.to_string())?;
+    settings.shortcuts = settings.shortcuts.canonical()?;
+    settings.validate()?;
+    Ok(settings)
+}
+
+/// Where changes are saved.
+#[derive(Debug, PartialEq)]
+pub enum Store {
+    /// The settings file in this directory.
+    File(PathBuf),
+    /// There is a file that couldn't be read or moved aside. It may be the
+    /// user's good settings, so nothing is written over it.
+    LeftAlone { why: String },
+}
+
+impl Store {
+    /// Writes beside the file and renames over it, so a crash leaves the old
+    /// one whole. A file being left alone is not written, which is not an error:
+    /// the change then lasts until the app quits.
+    pub fn save(&self, settings: &Settings) -> Result<(), String> {
+        match self {
+            Store::File(dir) => {
+                write(dir, settings).map_err(|e| format!("Couldn't save your settings. ({e})"))
+            }
+            Store::LeftAlone { .. } => Ok(()),
+        }
+    }
+
+    /// Something that stays true for as long as this store is in use.
+    pub fn standing_notice(&self) -> Option<&str> {
+        match self {
+            Store::File(_) => None,
+            Store::LeftAlone { why } => Some(why),
+        }
+    }
+}
+
+fn write(dir: &Path, settings: &Settings) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    let temporary = dir.join(format!("{FILE_NAME}.tmp"));
+    fs::write(&temporary, serde_json::to_vec_pretty(settings)?)?;
+    fs::rename(temporary, dir.join(FILE_NAME))
+}
+
+/// Renames the settings file to the first free "corrupt" name, so an earlier
+/// kept copy is never replaced. Returns that name.
+fn set_aside(dir: &Path) -> io::Result<String> {
+    let name = (1..=1000)
+        .map(|n| match n {
+            1 => CORRUPT_FILE_NAME.to_owned(),
+            n => format!("settings.corrupt-{n}.json"),
+        })
+        .find(|name| dir.join(name).try_exists().is_ok_and(|taken| !taken))
+        .ok_or_else(|| io::Error::other("no free name for a copy"))?;
+    fs::rename(dir.join(FILE_NAME), dir.join(&name))?;
+    Ok(name)
+}
+
+pub struct Loaded {
+    pub settings: Settings,
+    pub store: Store,
+    /// News about this load, stale once something has been saved.
+    pub notice: Option<String>,
+}
+
+/// The saved settings, or the defaults with a sentence saying why. A corrupt
+/// file is renamed, so the next save doesn't destroy it.
+pub fn load(dir: &Path) -> Loaded {
+    let defaults = |store, notice| Loaded {
+        settings: Settings::default(),
+        store,
+        notice,
+    };
+    let file = || Store::File(dir.to_owned());
+    let bytes = match fs::read(dir.join(FILE_NAME)) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return defaults(file(), None),
+        Err(e) => {
+            let why = format!(
+                "Saved settings couldn't be opened ({e}), so the defaults are in use. \
+                 The file is left as it is, and changes only last until you quit."
+            );
+            return defaults(Store::LeftAlone { why }, None);
+        }
+    };
+    let problem = match parse(&bytes) {
+        Ok(settings) => {
+            return Loaded {
+                settings,
+                store: file(),
+                notice: None,
+            };
+        }
+        Err(problem) => problem,
+    };
+    let unreadable =
+        format!("Saved settings couldn't be read ({problem}), so the defaults are in use.");
+    match set_aside(dir) {
+        Ok(name) => defaults(
+            file(),
+            Some(format!("{unreadable} The old file was kept as {name}.")),
+        ),
+        Err(e) => {
+            let why = format!(
+                "{unreadable} The old file couldn't be set aside ({e}), so it is left as it is, \
+                 and changes only last until you quit."
+            );
+            defaults(Store::LeftAlone { why }, None)
+        }
+    }
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    /// A fresh directory per test, removed when it goes out of scope.
+    pub struct TempDir(pub PathBuf);
+
+    impl TempDir {
+        pub fn new() -> Self {
+            static NEXT: AtomicU32 = AtomicU32::new(0);
+            let n = NEXT.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!("cc-settings-{}-{n}", std::process::id()));
+            let _ = fs::remove_dir_all(&path);
+            fs::create_dir_all(&path).unwrap();
+            TempDir(path)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[cfg(unix)]
+    pub fn set_mode(path: &Path, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    #[test]
+    fn saved_settings_load_again() {
+        let dir = TempDir::new();
+        let first = load(&dir.0);
+        assert_eq!((first.settings, first.notice), (Settings::default(), None));
+        let changed = Settings {
+            lines_held: 5,
+            position: Position::Top,
+            ..Settings::default()
+        };
+        first.store.save(&changed).unwrap();
+        let again = load(&dir.0);
+        assert_eq!((again.settings, again.notice), (changed, None));
+    }
+
+    #[test]
+    fn corrupt_files_give_defaults_and_are_kept() {
+        let duplicate = br#"{"shortcuts":{"toggleCaptions":"alt+super+KeyH"}}"#;
+        let one_modifier = br#"{"shortcuts":{"scrollBack":"super+KeyV"}}"#;
+        for bad in [
+            &b""[..],
+            b"{not json",
+            b"[]",
+            br#"{"linesHeld":99}"#,
+            br#"{"textSize":"big"}"#,
+            duplicate,
+            one_modifier,
+            // Not UTF-8: corruption, though reading it as text is an I/O error.
+            &[0xff, 0xfe, 0x00],
+        ] {
+            let dir = TempDir::new();
+            fs::write(dir.0.join(FILE_NAME), bad).unwrap();
+            let loaded = load(&dir.0);
+            assert_eq!(loaded.settings, Settings::default(), "{bad:?}");
+            assert_eq!(loaded.store, Store::File(dir.0.clone()), "{bad:?}");
+            assert!(loaded.notice.unwrap().contains(CORRUPT_FILE_NAME));
+            assert_eq!(fs::read(dir.0.join(CORRUPT_FILE_NAME)).unwrap(), bad);
+        }
+    }
+
+    #[test]
+    fn a_later_corrupt_file_does_not_replace_an_earlier_copy() {
+        let dir = TempDir::new();
+        for bad in ["first", "second", "third"] {
+            fs::write(dir.0.join(FILE_NAME), bad).unwrap();
+            load(&dir.0);
+        }
+        let kept = |name: &str| fs::read_to_string(dir.0.join(name)).unwrap();
+        assert_eq!(kept(CORRUPT_FILE_NAME), "first");
+        assert_eq!(kept("settings.corrupt-2.json"), "second");
+        assert_eq!(kept("settings.corrupt-3.json"), "third");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_that_cannot_be_opened_is_neither_moved_nor_overwritten() {
+        let dir = TempDir::new();
+        let path = dir.0.join(FILE_NAME);
+        fs::write(&path, r#"{"linesHeld":5}"#).unwrap();
+        set_mode(&path, 0o000);
+        let loaded = load(&dir.0);
+        loaded.store.save(&Settings::default()).unwrap();
+        set_mode(&path, 0o600);
+
+        assert!(loaded.store.standing_notice().unwrap().contains("opened"));
+        assert_eq!(fs::read_to_string(&path).unwrap(), r#"{"linesHeld":5}"#);
+        assert!(!dir.0.join(CORRUPT_FILE_NAME).exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_corrupt_file_that_cannot_be_moved_is_not_overwritten() {
+        let dir = TempDir::new();
+        fs::write(dir.0.join(FILE_NAME), "{not json").unwrap();
+        set_mode(&dir.0, 0o500);
+        let loaded = load(&dir.0);
+        set_mode(&dir.0, 0o700);
+        loaded.store.save(&Settings::default()).unwrap();
+
+        assert!(loaded.store.standing_notice().is_some());
+        assert_eq!(
+            fs::read_to_string(dir.0.join(FILE_NAME)).unwrap(),
+            "{not json"
+        );
+    }
+
+    #[test]
+    fn missing_and_unknown_fields_are_fine() {
+        let settings = parse(br#"{"linesHeld":4,"fromTheFuture":true}"#).unwrap();
+        assert_eq!(
+            settings,
+            Settings {
+                lines_held: 4,
+                ..Settings::default()
+            }
+        );
+    }
+
+    #[test]
+    fn loading_rewrites_shortcuts_in_the_one_spelling() {
+        let saved = br#"{"shortcuts":{"scrollBack":"Ctrl+Alt+K","returnLive":"Command+Option+J"}}"#;
+        let shortcuts = parse(saved).unwrap().shortcuts;
+        assert_eq!(shortcuts.scroll_back, "control+alt+KeyK");
+        assert_eq!(shortcuts.return_live, "alt+super+KeyJ");
+    }
+
+    #[test]
+    fn the_strip_starts_fairly_see_through() {
+        assert_eq!(Settings::default().background, 55);
+    }
+
+    #[test]
+    fn each_number_is_held_to_its_range() {
+        let allows = |json: &str| parse(json.as_bytes()).is_ok();
+        for (field, lowest, highest) in [
+            ("linesHeld", 2, 6),
+            ("textSize", 16, 30),
+            ("background", 0, 100),
+        ] {
+            let with = |value: i32| format!(r#"{{"{field}":{value}}}"#);
+            assert!(allows(&with(lowest)), "{field}");
+            assert!(allows(&with(highest)), "{field}");
+            assert!(!allows(&with(lowest - 1)), "{field}");
+            assert!(!allows(&with(highest + 1)), "{field}");
+        }
+    }
+}

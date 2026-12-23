@@ -1,0 +1,11 @@
+[package]
+name = "cc-overlay-shell"
+version = "0.1.0"
+description = "A see-through, always-on-top, click-through strip window"
+edition = "2024"
+
+[dependencies]
+tauri = "~2.12.7"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSEvent", "NSResponder", "NSWindow"] }
