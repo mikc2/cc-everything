@@ -13,8 +13,14 @@ private final class Report: @unchecked Sendable {
   private var partialLags: [Double] = []
   private var finalLags: [Double] = []
   private var firstText: [UInt64: Double] = [:]
+  private var translationDelays: [Double] = []
+  private var translatorTimes: [Double] = []
+  private var failedTranslations = 0
 
-  init(startedAt: Double) {
+  private let target: TranslationTarget
+
+  init(startedAt: Double, target: TranslationTarget) {
+    self.target = target
     monitor = SignalMonitor(startedAt: startedAt)
   }
 
@@ -39,6 +45,24 @@ private final class Report: @unchecked Sendable {
         event.isFinal ? "FINAL " : "  ... ", event.lag, event.text))
     fflush(stdout)
   }
+
+  func show(_ line: TranslatedLine) {
+    let span = String(format: "[%7.2f-%7.2f]", line.source.start, line.source.end)
+    switch line.result {
+    case .success(let text):
+      lock.withLock {
+        translationDelays.append(line.delay)
+        translatorTimes.append(line.took)
+      }
+      print("\(span) \(target.tag)     after \(String(format: "%5.2f", line.delay))s  \(text)")
+    case .failure(let problem):
+      lock.withLock { failedTranslations += 1 }
+      print("\(span) \(target.tag)-FAILED  \(problem)")
+    }
+    fflush(stdout)
+  }
+
+  var translationFailed: Bool { lock.withLock { failedTranslations > 0 } }
 
   /// Warns when the kind of silence changes, and prints the level every other second.
   func watchSignal(tick: Int) {
@@ -67,7 +91,7 @@ private final class Report: @unchecked Sendable {
     }
   }
 
-  func summary(backlog: Double) {
+  func summary(backlog: Double, translated: Bool) {
     lock.withLock {
       func line(_ name: String, _ values: [Double]) {
         guard let lag = LagSummary(values) else { return note("\(name): none") }
@@ -79,6 +103,11 @@ private final class Report: @unchecked Sendable {
       line("lag, partial text", partialLags)
       line("lag, final line", finalLags)
       line("line start to first text", Array(firstText.values))
+      if translated {
+        note("translation: \(translationDelays.count) ok, \(failedTranslations) failed")
+        line("translation delay, final line to \(target.name)", translationDelays)
+        line("translator time per line", translatorTimes)
+      }
       note(String(format: "worst audio backlog: %.2fs", backlog))
       note(
         String(
@@ -97,7 +126,15 @@ private final class Report: @unchecked Sendable {
 enum Captions {
   static func main() async {
     do {
-      try await run(Options(Array(CommandLine.arguments.dropFirst())))
+      let options = try Options(Array(CommandLine.arguments.dropFirst()))
+      let succeeded =
+        if let transcript = options.compare {
+          try await Compare.run(transcript: transcript)
+        } else {
+          try await run(options)
+        }
+      // Only reached once everything run holds has been released.
+      if !succeeded { exit(1) }
     } catch let problem as Options.Problem {
       note("\(problem)\n\(Options.usage)")
       exit(64)
@@ -107,7 +144,8 @@ enum Captions {
     }
   }
 
-  private static func run(_ options: Options) async throws {
+  /// False if a line that should have been translated was not.
+  private static func run(_ options: Options) async throws -> Bool {
     let source: any AudioSource =
       if let file = options.file { try WavFileSource(path: file) } else {
         SystemAudioTap(onWarning: { note("WARNING: \($0)") })
@@ -132,15 +170,35 @@ enum Captions {
 
     // run-app.sh reads this to know which process to stop.
     note("pid \(getpid())")
+    // Before any audio, so that a translator that cannot run stops the whole run.
+    var translator: (any Translator)?
+    if let kind = options.translate {
+      note("loading the \(kind.rawValue) translator")
+      let started = HostClock.now()
+      do { translator = try await kind.load(to: options.target) } catch {
+        throw TranslationProblem.unavailable("translator \(kind.rawValue): \(error)")
+      }
+      note(String(format: "translator loaded in %.2fs", HostClock.now() - started))
+      if let opus = translator as? OpusTranslator {
+        note("translator helper pid \(opus.processID) (\(opus.settings))")
+      }
+    }
+    defer { translator?.close() }
     note("loading the \(options.model.rawValue) model (downloaded on first use)")
     let box = ReportBox()
+    let translations = translator.map { translator in
+      TranslationQueue(translator) { box.report?.show($0) }
+    }
     let captioner = try await Captioner.load(
       model: options.model,
       onDownload: { box.downloading($0) },
       onError: { note("transcription error: \($0)") },
-      onEvent: { box.report?.show($0) })
+      onEvent: {
+        box.report?.show($0)
+        translations?.submit($0)
+      })
 
-    let report = Report(startedAt: HostClock.now())
+    let report = Report(startedAt: HostClock.now(), target: options.target)
     box.report = report
     try source.start(
       onChunk: { chunk in
@@ -165,7 +223,9 @@ enum Captions {
     ticker.cancel()
     source.stop()
     captioner.finish()
-    report.summary(backlog: captioner.worstBacklog)
+    await translations?.finish()
+    report.summary(backlog: captioner.worstBacklog, translated: translations != nil)
+    return !report.translationFailed
   }
 }
 

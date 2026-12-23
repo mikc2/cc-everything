@@ -1,8 +1,8 @@
-# Spike: system audio to English captions
+# Spike: system audio to English and Chinese captions
 
 A command-line tool that taps what the Mac is playing and prints English captions with
-timestamps, using [Moonshine](https://github.com/moonshine-ai/moonshine-swift). Needs macOS 14.2
-or later.
+timestamps, using [Moonshine](https://github.com/moonshine-ai/moonshine-swift). It can also translate
+each finished line into Traditional Chinese. Needs macOS 14.2 or later.
 
 ## Run
 
@@ -15,11 +15,43 @@ or later.
 | `--file x.wav` | Caption a PCM WAV file, played at real time, instead of system audio. |
 | `--model tiny\|small\|medium` | Default `medium`. Downloaded to `~/Library/Caches` on first use. |
 | `--seconds N` | Stop after N seconds. Ctrl-C also stops cleanly. |
+| `--translate apple\|opus` | Also print Traditional Chinese for each `FINAL` line. |
+| `--to zh-Hant\|ja` | With `--translate`. Default `zh-Hant`; `ja` works with `apple` only. |
+| `--compare t.txt` | Run both translators over a saved transcript and print a report. No audio. |
 
 Each line shows the start and end of the line in seconds since capture began, then `...` for
 text that may still change or `FINAL`, then the lag: the time from capturing the end of that
 audio to printing it. A final line can end after the last word, so its lag is not the whole wait
 after someone stops speaking.
+
+## Translation
+
+A `ZH` line follows each `FINAL` line, with the same times, in order. `after` is the time from the
+final line to the Chinese, including any lines still ahead of it. Translation never holds up
+captions, and lines still waiting are translated before the summary. A line that cannot be
+translated prints `ZH-FAILED` and the run exits 1.
+
+**Opus-MT** ([Helsinki-NLP/opus-mt-en-zh](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh), pinned
+revision, run with CTranslate2). Set it up once; it needs [uv](https://docs.astral.sh/uv/):
+
+    translator/setup-opus.sh
+
+It puts a Python environment, the packages and the model in
+`~/Library/Caches/cc-everything/translation`. With Homebrew's Python installed, that environment
+links to it rather than carrying its own, so removing it there breaks the helper. The
+converted model is 299 MB. The model translates one sentence at a time and drops the rest of a
+longer line, so the helper splits each line at sentence ends first. It also still writes some
+Simplified characters, so the helper passes its output through OpenCC (`s2tw`). `captions` starts one Python helper (`translator/opus_helper.py`) and
+stops it when it ends. This is a spike: the helper is run from the source tree, and a shipped app
+would need to carry the runtime and model some other way.
+
+`--translate apple --to ja` translates into Japanese instead, to try it out. Those lines are
+labelled `JA`. It needs the English and Japanese packs, and Opus-MT cannot do it.
+
+**Apple** (Translation framework) needs macOS 26 and the language pack: System Settings, General,
+Language & Region, Translation Languages. Without it, `--translate apple` stops before any audio.
+
+`--compare` accepts saved `captions` output (it takes the `FINAL` lines) or one sentence per line.
 
 ## Permission
 
@@ -60,7 +92,10 @@ The second also runs the tests that need the model (downloaded on first use) and
 
 - `Sources/CaptionKit`: `AudioSource` with two adapters (`SystemAudioTap`, `WavFileSource`),
   `Captioner` (audio in, `CaptionEvent` out), `SignalMonitor` and `AudioTimeline`.
+  `Translator` has two adapters, `AppleTranslator` and `OpusTranslator`; `TranslationQueue` runs
+  one of them over final lines in order.
 - `Sources/captions`: the command-line tool.
+- `translator`: the Opus-MT helper, its setup script, pinned dependencies and a stub for tests.
 
 If audio stops arriving (not just falls silent), `Captioner` feeds silence so that the open line
 still finishes.

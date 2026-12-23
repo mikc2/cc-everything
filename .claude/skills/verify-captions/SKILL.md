@@ -36,6 +36,7 @@ $V caption    # macOS `say` makes a WAV (no sound plays), the tool captions it
 $V silent     # negative control: passes when the caption checks reject silence
 $V stop       # end of file, --seconds, Ctrl-C
 $V options    # bad arguments
+$V translate  # --translate opus and --compare; needs spike/translator/setup-opus.sh run once
 $V caption --model tiny   # extra arguments go to the tool; use a new RUN_ID per model
 ```
 
@@ -47,6 +48,7 @@ Exit 0 means every line is `ok`. Runs can go side by side only with different `R
 
 - Exit 0 from the tool does not prove captions: transcription errors only reach stderr.
 - Require the spoken words in `FINAL` lines, no `transcription error:`, and sound chunks above 0.
+- With `--translate`, require a ` ZH ` line for every ` FINAL ` line and no `ZH-FAILED`.
 - Report the lag lines. There is no lag limit.
 
 ## Cleanup

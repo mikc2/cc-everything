@@ -1,0 +1,6 @@
+# Only for converting the model, in an environment that is deleted afterwards.
+# Regenerate with: uv pip compile (flags as in runtime.in) convert.in -o convert-requirements.txt
+ctranslate2==4.9.4
+sentencepiece==0.2.1
+transformers>=4.50,<5
+torch>=2.8,<3

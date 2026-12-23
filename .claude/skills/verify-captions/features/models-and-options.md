@@ -1,6 +1,6 @@
 # Models and options
 
-`--model tiny|small|medium` (default `medium`), and a usage message for bad arguments.
+`--model tiny|small|medium` (default `medium`), and a usage message for bad arguments, including bad `--translate` and `--compare` ones.
 
 ## Sub-features
 
