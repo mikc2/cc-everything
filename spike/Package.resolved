@@ -1,0 +1,15 @@
+{
+  "originHash" : "b2c5b7de52ac11e8ff63b751b91629d02359101858054cd81263b8cad5663216",
+  "pins" : [
+    {
+      "identity" : "moonshine-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/moonshine-ai/moonshine-swift",
+      "state" : {
+        "revision" : "ab8e127e9e5089c2d6cacf45bf4bc9f121a597f0",
+        "version" : "0.1.6"
+      }
+    }
+  ],
+  "version" : 3
+}
