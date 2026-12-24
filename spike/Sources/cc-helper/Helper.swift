@@ -119,11 +119,12 @@ enum Helper {
       exit(64)
     } catch let problem as SpeechModelProblem {
       note("\(problem.underlying)")
-      writer.send(.error(problem.description))
+      writer.send(.error(code: problem.code, message: problem.description))
       exit(1)
     } catch {
       note("\(error)")
-      writer.send(.error("\(error)"))
+      // Not one of ours to translate, so the app shows it as it is.
+      writer.send(.error(code: nil, message: "\(error)"))
       exit(1)
     }
   }
@@ -153,7 +154,7 @@ enum Helper {
       onDownload: { _ in downloading.run { writer.send(.status(.downloading)) } },
       onError: {
         note("transcription error: \($0)")
-        writer.send(.error("Speech recognition keeps failing."))
+        writer.send(.error(code: .speechFailing, message: "Speech recognition keeps failing."))
       },
       onEvent: {
         // The line goes out before it is handed on, so its translation cannot overtake it.

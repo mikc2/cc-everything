@@ -3,6 +3,7 @@
 
 use crate::captions::{Phase, TranslatorState};
 use crate::host::Snapshot;
+use crate::i18n::{Key, Language, t};
 use crate::shortcuts::Shortcuts;
 use std::sync::{Mutex, PoisonError};
 use tauri::image::Image;
@@ -30,6 +31,7 @@ struct Contents {
     phase: Phase,
     silent: bool,
     pack_missing: bool,
+    language: Language,
 }
 
 impl Contents {
@@ -43,6 +45,7 @@ impl Contents {
             silent: snapshot.captions.silent,
             pack_missing: snapshot.settings.translation
                 && snapshot.captions.translator == Some(TranslatorState::LanguagePackMissing),
+            language: snapshot.ui_language,
         }
     }
 }
@@ -111,60 +114,63 @@ fn build_menu<R: Runtime>(
         MenuItem::with_id(app, id, text, enabled, accelerator.filter(|_| shortcuts))
     };
     let shown = contents.running && contents.strip_visible;
-    let status = match contents.phase {
-        Phase::Off | Phase::Ended => "Captions stopped",
-        Phase::Loading | Phase::Downloading => "Starting captions…",
-        Phase::Listening if contents.silent => "Hearing nothing",
-        Phase::Listening => "Captioning system audio",
-        Phase::Failed => "Captions failed: stop and start again",
-    };
-    let run = if contents.running {
-        "Stop captions"
+    let text = |key| t(contents.language, key);
+    let status = text(match contents.phase {
+        Phase::Off | Phase::Ended => Key::StatusStopped,
+        Phase::Loading | Phase::Downloading => Key::StatusStarting,
+        Phase::Listening if contents.silent => Key::StatusHearingNothing,
+        Phase::Listening => Key::StatusCaptioning,
+        Phase::Failed => Key::StatusFailed,
+    });
+    let run = text(if contents.running {
+        Key::MenuStop
     } else {
-        "Start captions"
-    };
-    let show = if contents.strip_visible {
-        "Hide caption strip"
+        Key::MenuStart
+    });
+    let show = text(if contents.strip_visible {
+        Key::MenuHideStrip
     } else {
-        "Show caption strip"
-    };
+        Key::MenuShowStrip
+    });
     let menu = Menu::with_items(
         app,
         &[
-            &item("status", status, false, None)?,
-            &item(TOGGLE_CAPTIONS, run, true, Some(&keys.toggle_captions))?,
-            &item(TOGGLE_STRIP, show, true, Some(&keys.toggle_strip))?,
-            &item(SCROLL_BACK, "Scroll back", shown, Some(&keys.scroll_back))?,
+            &item("status", &status, false, None)?,
+            &item(TOGGLE_CAPTIONS, &run, true, Some(&keys.toggle_captions))?,
+            &item(TOGGLE_STRIP, &show, true, Some(&keys.toggle_strip))?,
+            &item(
+                SCROLL_BACK,
+                &text(Key::ActionScrollBack),
+                shown,
+                Some(&keys.scroll_back),
+            )?,
             &PredefinedMenuItem::separator(app)?,
             &CheckMenuItem::with_id(
                 app,
                 TRANSLATION,
-                "Chinese translation",
+                text(Key::MenuTranslation),
                 true,
                 contents.translation,
                 None::<&str>,
             )?,
             &PredefinedMenuItem::separator(app)?,
-            &item(SETTINGS, "Settings…", true, Some("CmdOrCtrl+,"))?,
-            &item(QUIT, "Quit CC Everything", true, Some("CmdOrCtrl+Q"))?,
+            &item(
+                SETTINGS,
+                &text(Key::MenuSettings),
+                true,
+                Some("CmdOrCtrl+,"),
+            )?,
+            &item(QUIT, &text(Key::MenuQuit), true, Some("CmdOrCtrl+Q"))?,
         ],
     )?;
     // Offered only when they would help, right under the status line.
     let mut after_status = 1;
-    for (wanted, id, text) in [
-        (
-            contents.silent,
-            AUDIO_PERMISSION,
-            "Open audio permission settings…",
-        ),
-        (
-            contents.pack_missing,
-            LANGUAGE_PACK,
-            "Install Chinese translation…",
-        ),
+    for (wanted, id, key) in [
+        (contents.silent, AUDIO_PERMISSION, Key::MenuAudioPermission),
+        (contents.pack_missing, LANGUAGE_PACK, Key::MenuLanguagePack),
     ] {
         if wanted {
-            menu.insert(&item(id, text, true, None)?, after_status)?;
+            menu.insert(&item(id, &text(key), true, None)?, after_status)?;
             after_status += 1;
         }
     }

@@ -1,11 +1,15 @@
+import { useTranslation } from "react-i18next";
 import { changeSetting, openSystemSettings, useSnapshot } from "../host/client.ts";
-import { positions, speechModels } from "../host/snapshot.ts";
+import { appLanguages, positions, speechModels } from "../host/snapshot.ts";
 import { statusNotes } from "../strip/notes.ts";
 import { CheckRow, Group, RadioGroup, RangeRow, SelectRow } from "./controls.tsx";
 import { ShortcutRows } from "./ShortcutRows.tsx";
 
 const lineCounts = ["2", "3", "4", "5", "6"].map((count) => ({ value: count, label: count }));
-const positionLabels = { bottom: "Bottom", top: "Top" };
+const positionKeys = { bottom: "settings.positionBottom", top: "settings.positionTop" } as const;
+// Each language is named in its own script, so it can be found from any of them.
+const languageNames = { en: "English", "zh-Hant": "繁體中文", "zh-Hans": "简体中文" };
+// The developer section stays in English.
 const speechLabels = {
   tiny: { label: "Moonshine tiny", note: "fastest" },
   small: { label: "Moonshine small", note: "balanced" },
@@ -14,10 +18,11 @@ const speechLabels = {
 
 export default function SettingsApp() {
   const snapshot = useSnapshot();
+  const { t } = useTranslation();
   if (!snapshot) return null;
   const { settings, session } = snapshot;
   // Only what has a part of System Settings to go to.
-  const attention = statusNotes(snapshot.captions, settings.translation, 0).flatMap(({ pane, text }) =>
+  const attention = statusNotes(snapshot.captions, settings.translation, 0, t).flatMap(({ pane, text }) =>
     pane ? [{ pane, text }] : [],
   );
 
@@ -29,53 +34,64 @@ export default function SettingsApp() {
         </p>
       )}
       {attention.length > 0 && (
-        <Group title="Needs attention">
+        <Group title={t("settings.attention")}>
           {attention.map(({ pane, text }) => (
             <div className="attention" key={pane}>
               <p>{text}</p>
               <button type="button" onClick={() => openSystemSettings(pane)}>
-                Open System Settings
+                {t("settings.openSystemSettings")}
               </button>
             </div>
           ))}
         </Group>
       )}
-      <Group title="Captions">
+      <Group title={t("settings.languages")}>
+        <SelectRow
+          label={t("settings.appLanguage")}
+          value={settings.appLanguage}
+          options={appLanguages.map((value) => ({
+            value,
+            label: value === "system" ? t("settings.systemLanguage") : languageNames[value],
+          }))}
+          onChange={(value) => changeSetting({ kind: "appLanguage", value })}
+        />
+      </Group>
+      <Group title={t("settings.captions")}>
         <CheckRow
-          label="Show Traditional Chinese"
+          label={t("settings.translation")}
           checked={settings.translation}
           onChange={(value) => changeSetting({ kind: "translation", value })}
         />
         <SelectRow
-          label="Lines on screen"
+          label={t("settings.linesHeld")}
           value={String(settings.linesHeld)}
           options={lineCounts}
           onChange={(value) => changeSetting({ kind: "linesHeld", value: Number(value) })}
         />
         <RangeRow
-          label="Text size"
+          label={t("settings.textSize")}
           value={settings.textSize}
           min={16}
           max={30}
           onChange={(value) => changeSetting({ kind: "textSize", value })}
         />
       </Group>
-      <Group title="Caption strip">
+      <Group title={t("settings.strip")}>
         <SelectRow
-          label="Position"
+          label={t("settings.position")}
           value={settings.position}
-          options={positions.map((value) => ({ value, label: positionLabels[value] }))}
+          options={positions.map((value) => ({ value, label: t(positionKeys[value]) }))}
           onChange={(value) => changeSetting({ kind: "position", value })}
         />
         <RangeRow
-          label="Background strength"
+          label={t("settings.background")}
           value={settings.background}
           min={0}
           max={100}
           onChange={(value) => changeSetting({ kind: "background", value })}
         />
         <CheckRow
-          label="Let clicks pass through"
+          label={t("settings.clickThrough")}
           checked={settings.clickThrough}
           onChange={(value) => changeSetting({ kind: "clickThrough", value })}
         />

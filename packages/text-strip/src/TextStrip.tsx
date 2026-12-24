@@ -9,6 +9,8 @@ export interface TextStripProps {
   /** Size of the first line in px; the translation is one px smaller. */
   textSize: number;
   translationLang: string;
+  /** The first line of the scrolled-back header, in the reader's language. */
+  scrolledBackHeading: (counts: { linesBack: number; newBelow: number }) => string;
   /** How to get back, shown while scrolled back. Text only: clicks pass through the strip. */
   returnHint: string;
   /** Whether each finished line says how far behind the sound it was. */
@@ -16,14 +18,12 @@ export interface TextStripProps {
 }
 
 /** The held caption lines, each with its translation, and the scroll-back header. */
-export function TextStrip({ view, showTranslation, awaitTranslation, textSize, translationLang, returnHint, showLag }: TextStripProps): ReactNode {
+export function TextStrip({ view, showTranslation, awaitTranslation, textSize, translationLang, scrolledBackHeading, returnHint, showLag }: TextStripProps): ReactNode {
   return (
     <div style={column(12)}>
       {view.kind === "scrolledBack" && (
         <div style={header}>
-          <span style={{ color: "#ffffff", fontWeight: 600 }}>
-            Scrolled back {count(view.linesBack, "line")} · {view.newBelow} new below
-          </span>
+          <span style={{ color: "#ffffff", fontWeight: 600 }}>{scrolledBackHeading(view)}</span>
           <span style={{ color: "#c4c4ca" }}>{returnHint}</span>
         </div>
       )}
@@ -65,10 +65,6 @@ function Row({ line, dim, translation, textSize, translationLang, note }: RowPro
       {note !== undefined && <div style={{ fontSize: 11, color: "#9fd0ff" }}>{note}</div>}
     </div>
   );
-}
-
-function count(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
 function column(gap: number): CSSProperties {

@@ -1,6 +1,7 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import React from "react";
 import ReactDOM from "react-dom/client";
+import "./i18n.ts";
 import SettingsApp from "./settings/SettingsApp.tsx";
 import StripApp from "./strip/StripApp.tsx";
 import "./styles.css";

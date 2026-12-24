@@ -3,6 +3,7 @@ import MoonshineVoice
 
 /// Why there is no speech model, in words for the user. `underlying` is for the log.
 public struct SpeechModelProblem: Error, CustomStringConvertible {
+  public let code: HelperMessage.ErrorCode
   public let description: String
   public let underlying: any Error
 
@@ -11,18 +12,24 @@ public struct SpeechModelProblem: Error, CustomStringConvertible {
     // The downloader wraps a connection lost partway as a failure to write the file.
     let cause: any Error =
       if case AssetDownloadError.fileWrite(_, let wrapped) = error { wrapped } else { error }
-    description =
+    (code, description) =
       switch cause {
-      case is MoonshineError: "The speech model could not be loaded."
+      case is MoonshineError: (.modelLoad, "The speech model could not be loaded.")
       case AssetDownloadError.insufficientSpace:
-        "There is not enough free disk space for the speech model."
-      case is AssetDownloadError: "The speech model could not be downloaded."
+        (.modelNoSpace, "There is not enough free disk space for the speech model.")
+      case is AssetDownloadError: (.modelDownload, "The speech model could not be downloaded.")
       case URLError.notConnectedToInternet:
-        "The speech model could not be downloaded because this Mac is offline."
+        (
+          .modelOffline, "The speech model could not be downloaded because this Mac is offline."
+        )
       case let error as NSError where error.domain == NSCocoaErrorDomain:
-        "The speech model could not be saved on this Mac."
+        (.modelSave, "The speech model could not be saved on this Mac.")
       // What is left is the network, which does not always fail with a URLError.
-      default: "The speech model could not be downloaded. Check the internet connection."
+      default:
+        (
+          .modelNetwork,
+          "The speech model could not be downloaded. Check the internet connection."
+        )
       }
   }
 }

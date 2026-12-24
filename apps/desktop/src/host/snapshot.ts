@@ -3,11 +3,14 @@
  * `unknown` here so the windows can trust the types.
  */
 
+import { type UiLanguage, uiLanguages } from "../i18n.ts";
+
 export const actions = ["toggleCaptions", "toggleStrip", "scrollBack", "returnLive"] as const;
 export type Action = (typeof actions)[number];
 
 export const positions = ["bottom", "top"] as const;
 export const speechModels = ["tiny", "small", "medium"] as const;
+export const appLanguages = ["system", "en", "zh-Hant", "zh-Hans"] as const;
 export const phases = ["off", "loading", "downloading", "listening", "ended", "failed"] as const;
 export const translatorStates = ["ready", "languagePackMissing", "unavailable"] as const;
 
@@ -31,6 +34,7 @@ export interface Settings {
   shortcuts: Record<Action, string>;
   speechModel: (typeof speechModels)[number];
   showLag: boolean;
+  appLanguage: (typeof appLanguages)[number];
 }
 
 export interface Snapshot {
@@ -40,6 +44,8 @@ export interface Snapshot {
   session: { running: boolean; stripVisible: boolean; developerOpen: boolean; notice: string | null };
   captions: CaptionStatus;
   shortcutErrors: Partial<Record<Action, string>>;
+  /** The language to show, after "system" has been worked out. */
+  uiLanguage: UiLanguage;
 }
 
 export function parseSnapshot(input: unknown): Snapshot {
@@ -73,6 +79,7 @@ export function parseSnapshot(input: unknown): Snapshot {
       },
       speechModel: oneOf(speechModels, settings.speechModel, "speechModel"),
       showLag: flag(settings.showLag, "showLag"),
+      appLanguage: oneOf(appLanguages, settings.appLanguage, "appLanguage"),
     },
     session: {
       running: flag(session.running, "running"),
@@ -87,6 +94,7 @@ export function parseSnapshot(input: unknown): Snapshot {
       problem: captions.problem === null ? null : text(captions.problem, "problem"),
     },
     shortcutErrors,
+    uiLanguage: oneOf(uiLanguages, root.uiLanguage, "uiLanguage"),
   };
 }
 

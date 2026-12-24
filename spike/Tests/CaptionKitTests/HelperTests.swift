@@ -241,9 +241,11 @@ struct SpeechModelDownloadTests {
     let offline = try await problem(
       BadNetwork.configuration(.notConnectedToInternet, partway: false))
     #expect(offline.description.contains("offline"))
+    #expect(offline.code == .modelOffline)
     let lost = try await problem(
       BadNetwork.configuration(.networkConnectionLost, partway: true))
     #expect(lost.description.contains("internet connection"))
+    #expect(lost.code == .modelNetwork)
     // A proxy that is not there fails with an error of another kind.
     let proxy = URLSessionConfiguration.speechModelDownload
     proxy.connectionProxyDictionary = [
@@ -308,7 +310,10 @@ struct HelperTests {
       try json(.translator(.languagePackMissing))
         == ["event": "translator", "state": "languagePackMissing"])
     #expect(try json(.audio(.silent)) == ["event": "audio", "state": "silent"])
-    #expect(try json(.error("no")) == ["event": "error", "message": "no"])
+    #expect(try json(.error(code: nil, message: "no")) == ["event": "error", "message": "no"])
+    #expect(
+      try json(.error(code: .speechFailing, message: "no"))
+        == ["event": "error", "code": "speechFailing", "message": "no"])
   }
 
   private func chunk(_ value: Float) -> AudioChunk {

@@ -1,6 +1,7 @@
 //! What the speech helper has said: the recent caption lines and how captioning
 //! is going. The other end of the protocol is `HelperMessage.swift`.
 
+use crate::i18n::{Key, Language, Text};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -36,8 +37,27 @@ pub enum Message {
         state: Audio,
     },
     Error {
+        /// Which error it is, for those the app has its own words for.
+        #[serde(default)]
+        code: Option<String>,
         message: String,
     },
+}
+
+/// The helper's error in the app's words, or else its own. The codes are
+/// `ErrorCode` in `HelperMessage.swift`.
+fn helper_error(code: Option<&str>, message: String) -> Text {
+    let key = match code {
+        Some("modelLoad") => Key::ModelLoad,
+        Some("modelNoSpace") => Key::ModelNoSpace,
+        Some("modelDownload") => Key::ModelDownload,
+        Some("modelOffline") => Key::ModelOffline,
+        Some("modelSave") => Key::ModelSave,
+        Some("modelNetwork") => Key::ModelNetwork,
+        Some("speechFailing") => Key::SpeechFailing,
+        _ => return Text::Raw(message),
+    };
+    key.into()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -77,16 +97,36 @@ pub enum Phase {
     Failed,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Status {
     pub phase: Phase,
     /// Nothing at all has been heard since listening began.
     pub silent: bool,
     /// None until the helper says.
     pub translator: Option<TranslatorState>,
-    /// What is going wrong, in words. While listening, the next caption clears it.
+    /// What is going wrong. While listening, the next caption clears it.
+    pub problem: Option<Text>,
+}
+
+/// `Status` as the windows are told it, with the problem in their language.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatusView {
+    pub phase: Phase,
+    pub silent: bool,
+    pub translator: Option<TranslatorState>,
     pub problem: Option<String>,
+}
+
+impl Status {
+    pub fn view(&self, language: Language) -> StatusView {
+        StatusView {
+            phase: self.phase,
+            silent: self.silent,
+            translator: self.translator,
+            problem: self.problem.as_ref().map(|text| text.render(language)),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -149,7 +189,7 @@ impl Captions {
         self.status = Status::default();
     }
 
-    pub fn failed_to_start(&mut self, why: String) {
+    pub fn failed_to_start(&mut self, why: Text) {
         self.status.phase = Phase::Failed;
         self.status.problem = Some(why);
     }
@@ -182,13 +222,14 @@ impl Captions {
             Message::Audio { state } => {
                 self.change(|status| status.silent = state == Audio::Silent)
             }
-            Message::Error { message } => {
+            Message::Error { code, message } => {
                 self.errors += 1;
                 // Before listening, an error is why the helper is about to go.
                 if self.status.phase == Phase::Listening && self.errors < ERRORS_ALLOWED {
                     return Update::default();
                 }
-                self.change(|status| status.problem = Some(message))
+                let problem = helper_error(code.as_deref(), message);
+                self.change(|status| status.problem = Some(problem))
             }
         }
     }
@@ -213,7 +254,7 @@ impl Captions {
             self.status.phase = Phase::Failed;
             self.status
                 .problem
-                .get_or_insert_with(|| "The speech helper stopped unexpectedly.".to_owned());
+                .get_or_insert_with(|| Key::HelperStopped.into());
             update.status = true;
         }
         update
@@ -377,7 +418,7 @@ mod tests {
             },
         );
         assert_eq!(
-            serde_json::to_value(captions.status()).unwrap(),
+            serde_json::to_value(captions.status().view(Language::English)).unwrap(),
             serde_json::json!({
                 "phase": "loading", "silent": false,
                 "translator": "languagePackMissing", "problem": null
@@ -389,6 +430,25 @@ mod tests {
                 "id": "1-1", "text": "Hi.", "translation": null, "final": true, "lag": 0.2
             })
         );
+    }
+
+    #[test]
+    fn a_known_error_is_said_in_the_apps_words_and_an_unknown_one_as_it_came() {
+        let problem = |json: &str| {
+            let mut captions = Captions::default();
+            let run = captions.begin();
+            captions.receive(run, message(json));
+            captions.status().problem.clone().unwrap()
+        };
+        let known = problem(r#"{"event":"error","code":"modelOffline","message":"log only"}"#);
+        assert_eq!(known, Text::from(Key::ModelOffline));
+        assert!(known.render(Language::English).contains("offline"));
+        for unknown in [
+            r#"{"event":"error","code":"newInALaterHelper","message":"As it came."}"#,
+            r#"{"event":"error","message":"As it came."}"#,
+        ] {
+            assert_eq!(problem(unknown), Text::raw("As it came."), "{unknown}");
+        }
     }
 
     #[test]
@@ -490,11 +550,12 @@ mod tests {
         captions.receive(
             run,
             Message::Error {
+                code: None,
                 message: "no tap".into(),
             },
         );
         captions.ended(run);
-        assert_eq!(captions.status().problem.as_deref(), Some("no tap"));
+        assert_eq!(captions.status().problem, Some(Text::raw("no tap")));
     }
 
     #[test]
@@ -507,6 +568,7 @@ mod tests {
         };
         captions.receive(run, listening);
         let error = Message::Error {
+            code: None,
             message: "It keeps failing.".into(),
         };
         // Errors with captions between them are not worth a word.
@@ -520,8 +582,8 @@ mod tests {
         assert_eq!(captions.status().problem, None);
         assert!(captions.receive(run, error.clone()).status);
         assert_eq!(
-            captions.status().problem.as_deref(),
-            Some("It keeps failing.")
+            captions.status().problem,
+            Some(Text::raw("It keeps failing."))
         );
         assert_eq!(captions.status().phase, Phase::Listening);
         assert!(!captions.receive(run, error).status);

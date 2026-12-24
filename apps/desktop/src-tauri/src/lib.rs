@@ -4,6 +4,7 @@
 mod captions;
 mod helper;
 mod host;
+mod i18n;
 #[cfg(all(test, target_os = "macos"))]
 mod real_helper;
 mod settings;
@@ -14,6 +15,7 @@ use captions::{Line, Update};
 use cc_overlay_shell::Edge;
 use helper::{Output, Supervisor};
 use host::{Change, Host, Snapshot};
+use i18n::{Key, Language, t};
 use serde::Deserialize;
 use settings::Position;
 use shortcuts::{Action, Registrar};
@@ -61,6 +63,8 @@ struct App {
     helper: Mutex<Supervisor>,
     /// The strip's content height, as the strip last reported it.
     strip_height: Mutex<f64>,
+    /// The language of the window titles and the app menu, once written.
+    named: Mutex<Option<Language>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -97,6 +101,9 @@ fn publish(app: &AppHandle, snapshot: &Snapshot, strip_shown: bool) {
     run_each(&[
         ("windows' state", &|| app.emit(SNAPSHOT_EVENT, snapshot)),
         ("menu bar", &|| tray::update(app, snapshot)),
+        ("window titles and app menu", &|| {
+            rename(app, snapshot.ui_language)
+        }),
     ]);
     let Some(strip) = app.get_webview_window(STRIP) else {
         return;
@@ -119,6 +126,25 @@ fn publish(app: &AppHandle, snapshot: &Snapshot, strip_shown: bool) {
             }
         }),
     ]);
+}
+
+/// Writes the names that aren't drawn from each snapshot, when the language
+/// changes. The app menu is never seen, as the app has no menu bar; on macOS it
+/// is there for its keys.
+fn rename(app: &AppHandle, language: Language) -> tauri::Result<()> {
+    let state = app.state::<App>();
+    if *lock(&state.named) == Some(language) {
+        return Ok(());
+    }
+    for (label, key) in [(STRIP, Key::WindowStrip), (SETTINGS, Key::WindowSettings)] {
+        if let Some(window) = app.get_webview_window(label) {
+            window.set_title(&t(language, key))?;
+        }
+    }
+    #[cfg(target_os = "macos")]
+    app.set_menu(app_menu(app, language)?)?;
+    *lock(&state.named) = Some(language);
+    Ok(())
 }
 
 fn place_strip(app: &AppHandle, strip: &WebviewWindow, position: Position) -> tauri::Result<()> {
@@ -290,7 +316,8 @@ fn set_strip_height(app: AppHandle, height: f64) -> Result<(), String> {
 fn set_up(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
     let dir = app.path().app_data_dir()?;
-    let host = Host::start(dir, PluginRegistrar(handle.clone()));
+    let preferred_languages = sys_locale::get_locales().collect();
+    let host = Host::start(dir, PluginRegistrar(handle.clone()), preferred_languages);
     let helper = std::env::current_exe()?.with_file_name(HELPER);
     let supervisor = Supervisor::new(live_helper(helper), {
         let handle = handle.clone();
@@ -305,48 +332,45 @@ fn set_up(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         host: Mutex::new(host),
         helper: Mutex::new(supervisor),
         strip_height: Mutex::new(200.0),
+        named: Mutex::new(None),
     });
 
     let strip = app
         .get_webview_window(STRIP)
         .ok_or("the strip window is missing")?;
     cc_overlay_shell::prepare_strip(&strip)?;
-    #[cfg(target_os = "macos")]
-    if let Err(e) = app_menu(&handle).and_then(|menu| handle.set_menu(menu)) {
-        eprintln!("[host] couldn't set the app menu, so Command-W and Command-Q won't work: {e}");
-    }
     // Also starts the helper, as captions are wanted from the start.
     update(&handle, |_| {});
     Ok(())
 }
 
 /// Stands in for Tauri's default menu, whose Hide (Command-H) hides the strip
-/// along with Settings, and whose Hide Others takes Option-Command-H. It is
-/// never seen, as the app has no menu bar; it is there for the keys.
+/// along with Settings, and whose Hide Others takes Option-Command-H.
 #[cfg(target_os = "macos")]
-fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let quit = PredefinedMenuItem::quit(app, None)?;
-    let close = PredefinedMenuItem::close_window(app, None)?;
+fn app_menu(app: &AppHandle, language: Language) -> tauri::Result<Menu<Wry>> {
+    let text = |key| t(language, key);
+    let quit = PredefinedMenuItem::quit(app, Some(&text(Key::MenuQuit)))?;
+    let close = PredefinedMenuItem::close_window(app, Some(&text(Key::MenuCloseWindow)))?;
     let name = &app.package_info().name;
     let edit = Submenu::with_items(
         app,
-        "Edit",
+        text(Key::MenuEdit),
         true,
         &[
-            &PredefinedMenuItem::undo(app, None)?,
-            &PredefinedMenuItem::redo(app, None)?,
+            &PredefinedMenuItem::undo(app, Some(&text(Key::MenuUndo)))?,
+            &PredefinedMenuItem::redo(app, Some(&text(Key::MenuRedo)))?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::cut(app, None)?,
-            &PredefinedMenuItem::copy(app, None)?,
-            &PredefinedMenuItem::paste(app, None)?,
-            &PredefinedMenuItem::select_all(app, None)?,
+            &PredefinedMenuItem::cut(app, Some(&text(Key::MenuCut)))?,
+            &PredefinedMenuItem::copy(app, Some(&text(Key::MenuCopy)))?,
+            &PredefinedMenuItem::paste(app, Some(&text(Key::MenuPaste)))?,
+            &PredefinedMenuItem::select_all(app, Some(&text(Key::MenuSelectAll)))?,
         ],
     )?;
     Menu::with_items(
         app,
         &[
             &Submenu::with_items(app, name, true, &[&quit])?,
-            &Submenu::with_items(app, "File", true, &[&close])?,
+            &Submenu::with_items(app, text(Key::MenuFile), true, &[&close])?,
             &edit,
         ],
     )

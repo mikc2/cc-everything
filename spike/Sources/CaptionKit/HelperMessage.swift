@@ -20,13 +20,21 @@ public enum HelperMessage: Sendable, Equatable {
     case silent
   }
 
+  /// What an error is, so that the app can say it in the user's language.
+  public enum ErrorCode: String, Sendable, CaseIterable {
+    case modelLoad, modelNoSpace, modelDownload, modelOffline, modelSave, modelNetwork
+    /// Speech recognition keeps failing.
+    case speechFailing
+  }
+
   case status(Status)
   case caption(line: UInt64, text: String, isFinal: Bool, lag: Double)
   /// Every final line gets exactly one. The text is empty if it cannot be translated.
   case translation(line: UInt64, text: String)
   case translator(TranslatorState)
   case audio(Audio)
-  case error(String)
+  /// `message` is in English, for the log and for an app that does not know the code.
+  case error(code: ErrorCode?, message: String)
 
   private struct Line: Encodable {
     var event: String
@@ -37,6 +45,7 @@ public enum HelperMessage: Sendable, Equatable {
     var final: Bool?
     var lag: Double?
     var message: String?
+    var code: String?
   }
 
   /// The JSON, without a newline. It never contains one.
@@ -50,7 +59,8 @@ public enum HelperMessage: Sendable, Equatable {
         Line(event: "translation", id: String(id), text: text)
       case .translator(let state): Line(event: "translator", state: state.rawValue)
       case .audio(let state): Line(event: "audio", state: state.rawValue)
-      case .error(let message): Line(event: "error", message: message)
+      case .error(let code, let message):
+        Line(event: "error", message: message, code: code?.rawValue)
       }
     return try JSONEncoder().encode(line)
   }

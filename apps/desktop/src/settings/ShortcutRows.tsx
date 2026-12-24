@@ -1,18 +1,13 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { changeSetting, setRecording } from "../host/client.ts";
 import { type Action, actions, type Snapshot } from "../host/snapshot.ts";
 import { acceleratorFrom, clashWarning, shortcutLabel } from "../shortcuts.ts";
 import { Group } from "./controls.tsx";
 
-const labels: Record<Action, string> = {
-  toggleCaptions: "Start or stop captions",
-  toggleStrip: "Show or hide the strip",
-  scrollBack: "Scroll back",
-  returnLive: "Return to live",
-};
-
 export function ShortcutRows({ snapshot }: { snapshot: Snapshot }) {
   const [recording, setAction] = useState<Action | null>(null);
+  const { t } = useTranslation();
 
   useEffect(() => {
     if (recording === null) return;
@@ -40,7 +35,7 @@ export function ShortcutRows({ snapshot }: { snapshot: Snapshot }) {
 
   const { platform, settings, shortcutErrors } = snapshot;
   return (
-    <Group title="Shortcuts">
+    <Group title={t("settings.shortcuts")}>
       {actions.map((action) => {
         const accelerator = settings.shortcuts[action];
         const error = shortcutErrors[action];
@@ -48,9 +43,9 @@ export function ShortcutRows({ snapshot }: { snapshot: Snapshot }) {
         return (
           <div className="shortcut" key={action}>
             <div className="row">
-              <span>{labels[action]}</span>
+              <span>{t(`action.${action}`)}</span>
               <button type="button" onClick={() => setAction(recording === action ? null : action)}>
-                {recording === action ? "Press keys, or Esc" : shortcutLabel(accelerator, platform, "symbols")}
+                {recording === action ? t("settings.recording") : shortcutLabel(accelerator, platform, "symbols", t)}
               </button>
             </div>
             {error !== undefined && (
@@ -58,7 +53,7 @@ export function ShortcutRows({ snapshot }: { snapshot: Snapshot }) {
                 {error}
               </p>
             )}
-            {warning !== null && <p className="warning">{warning}</p>}
+            {warning !== null && <p className="warning">{t(warning)}</p>}
           </div>
         );
       })}

@@ -4,6 +4,7 @@
 //! it does however this process ends, so none is left behind.
 
 use crate::captions::{Captions, Message};
+use crate::i18n::{Key, Text};
 use crate::settings::SpeechModel;
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
@@ -134,7 +135,8 @@ impl Supervisor {
             Ok(process) => self.process = Some((run, process)),
             Err(e) => {
                 eprintln!("[helper] couldn't start: {e}");
-                captions.failed_to_start(format!("The speech helper couldn't start. ({e})"));
+                captions
+                    .failed_to_start(Text::from(Key::HelperNotStarted).with("error", Text::raw(e)));
             }
         }
     }
@@ -169,6 +171,7 @@ impl Supervisor {
 mod tests {
     use super::*;
     use crate::captions::Phase;
+    use crate::i18n::Language;
     use std::sync::Mutex;
     use std::sync::mpsc::{self, Receiver};
 
@@ -343,13 +346,7 @@ mod tests {
         let mut captions = Captions::default();
         supervisor.want(Some(SpeechModel::Medium), &mut captions);
         assert_eq!(captions.status().phase, Phase::Failed);
-        assert!(
-            captions
-                .status()
-                .problem
-                .as_deref()
-                .unwrap()
-                .contains("couldn't start")
-        );
+        let problem = captions.status().problem.clone().unwrap();
+        assert!(problem.render(Language::English).contains("couldn't start"));
     }
 }
