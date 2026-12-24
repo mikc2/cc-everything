@@ -1,7 +1,7 @@
 import Dispatch
 import Foundation
 
-/// An English caption line in, Traditional Chinese out. Language tags, subprocesses and sessions
+/// An English caption line in, the same line in the reader's language out. Language tags, subprocesses and sessions
 /// stay inside the adapters.
 public protocol Translator: Sendable {
   /// Callers translate one line at a time.

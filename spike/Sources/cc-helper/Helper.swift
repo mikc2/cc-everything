@@ -141,12 +141,14 @@ enum Helper {
       }
 
     writer.send(.status(.loading))
-    let translator = LineTranslator(
-      load: { try await AppleTranslator.load() },
-      onState: { writer.send(.translator($0)) },
-      onTranslation: { writer.send(.translation(line: $0, text: $1)) })
+    let translator = options.translateTo.map { target in
+      LineTranslator(
+        load: { try await AppleTranslator.load(to: target) },
+        onState: { writer.send(.translator($0)) },
+        onTranslation: { writer.send(.translation(line: $0, text: $1)) })
+    }
     // Not waited for: English must not be held up by the translator.
-    Task { await translator.start() }
+    Task { await translator?.start() }
 
     let downloading = Once()
     let captioner = try await Captioner.load(
@@ -159,7 +161,12 @@ enum Helper {
       onEvent: {
         // The line goes out before it is handed on, so its translation cannot overtake it.
         writer.send(.caption(line: $0.line, text: $0.text, isFinal: $0.isFinal, lag: $0.lag))
-        translator.submit($0)
+        if let translator {
+          translator.submit($0)
+        } else if $0.isFinal {
+          // Every final line gets a translation message, an empty one if there is none to give.
+          writer.send(.translation(line: $0.line, text: ""))
+        }
       })
 
     guard lifeline.beginListening() else { return }
@@ -181,7 +188,7 @@ enum Helper {
     ticker.cancel()
     source.stop()
     captioner.finish()
-    await translator.finish()
+    await translator?.finish()
     hearing.report()
     // Told to stop, it says nothing: only the app knows whether it asked.
     if stop == .sourceFinished { writer.send(.status(.ended)) }

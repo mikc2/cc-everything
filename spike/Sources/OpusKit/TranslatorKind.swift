@@ -4,12 +4,14 @@ import CaptionKit
 public enum TranslatorKind: String, CaseIterable, Sendable {
   case apple, opus
 
-  public func load(to target: TranslationTarget = .chinese) async throws -> any Translator {
+  public func load(to target: TranslationTarget = .traditionalChinese) async throws
+    -> any Translator
+  {
     switch self {
     case .apple:
       return try await AppleTranslator.load(to: target)
     case .opus:
-      guard target == .chinese else {
+      guard target == .traditionalChinese else {
         throw TranslationProblem.unavailable("Opus-MT only translates into Traditional Chinese")
       }
       return try await OpusTranslator.load(.installed())

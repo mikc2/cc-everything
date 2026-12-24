@@ -288,6 +288,28 @@ struct HelperTests {
     #expect(tap.model == .small)
   }
 
+  @Test func theReadersLanguageIsTraditionalChineseUnlessNamed() throws {
+    func target(_ language: String) throws -> TranslationTarget? {
+      try HelperOptions(["--file", "a.wav", "--translate-to", language]).translateTo
+    }
+    #expect(try HelperOptions(["--file", "a.wav"]).translateTo == .traditionalChinese)
+    #expect(try target("zh-Hans") == .simplifiedChinese)
+    #expect(try target("pt") == .portuguese)
+    // English needs no translator.
+    #expect(try target("en") == nil)
+    #expect(throws: HelperOptions.Problem.self) { try target("xx") }
+    #expect(throws: HelperOptions.Problem.self) {
+      try HelperOptions(["--file", "a.wav", "--translate-to"])
+    }
+  }
+
+  @Test func eachLanguageNamesItsOwnPack() {
+    #expect(
+      AppleTranslator.installHint(.simplifiedChinese).contains("Chinese, Mandarin, Simplified"))
+    #expect(AppleTranslator.installHint(.korean).contains("English and Korean"))
+    #expect(TranslationTarget.traditionalChinese.tag == "ZH")
+  }
+
   @Test func eachMessageIsOneLineOfJson() throws {
     func json(_ message: HelperMessage) throws -> [String: AnyHashable] {
       let data = try message.encoded()

@@ -7,7 +7,7 @@ public struct Options: Sendable, Equatable {
   /// Translate final lines with this one.
   public var translate: TranslatorKind?
   /// What `translate` translates into.
-  public var target: TranslationTarget = .chinese
+  public var target: TranslationTarget = .traditionalChinese
   /// Run every translator over this saved transcript, instead of captioning.
   public var compare: String?
 
@@ -17,7 +17,7 @@ public struct Options: Sendable, Equatable {
 
   public static let usage =
     """
-    usage: captions [--file x.wav] [--model tiny|small|medium] [--seconds N] [--translate apple|opus [--to zh-Hant|ja]]
+    usage: captions [--file x.wav] [--model tiny|small|medium] [--seconds N] [--translate apple|opus [--to zh-Hant|zh-Hans|ja|ko|es|fr|de|it|pt]]
            captions --compare transcript.txt
     """
 

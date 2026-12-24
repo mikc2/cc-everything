@@ -261,10 +261,10 @@ struct TranslationInputTests {
   }
 
   @Test func translationOptions() throws {
-    #expect(try Options(["--translate", "apple"]).target == .chinese)
+    #expect(try Options(["--translate", "apple"]).target == .traditionalChinese)
     #expect(try Options(["--translate", "apple", "--to", "ja"]).target == .japanese)
     #expect(throws: Options.Problem.self) { try Options(["--to", "ja"]) }
-    #expect(throws: Options.Problem.self) { try Options(["--translate", "apple", "--to", "fr"]) }
+    #expect(throws: Options.Problem.self) { try Options(["--translate", "apple", "--to", "xx"]) }
     #expect(try Options(["--translate", "opus"]).translate == .opus)
     #expect(try Options(["--compare", "t.txt"]).compare == "t.txt")
     #expect(throws: Options.Problem.self) { try Options(["--translate", "bogus"]) }
