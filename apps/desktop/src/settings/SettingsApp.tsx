@@ -53,10 +53,12 @@ export default function SettingsApp() {
           }))}
           onChange={(value) => changeSetting({ kind: "appLanguage", value })}
         />
+        {/* Japanese is on trial, so the spoken language can only be changed in developer mode. */}
         <SelectRow
           label={t("settings.spokenLanguage")}
           value={settings.spokenLanguage}
           options={spokenLanguages.map((value) => ({ value, label: ownNames[value] }))}
+          disabled={!session.developerOpen}
           onChange={(value) => changeSetting({ kind: "spokenLanguage", value })}
         />
         <SelectRow

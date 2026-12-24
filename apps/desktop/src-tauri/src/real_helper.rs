@@ -160,6 +160,7 @@ fn japanese_and_chinese_reach_the_hosts_state() {
          [[slnc 2000]] 明日は雨が降るかもしれません。",
     );
     let (mut host, mut supervisor, output) = captioning(file, &dir);
+    host.open_settings(true);
     host.change(Change::SpokenLanguage(SpokenLanguage::Japanese));
     caption_to_the_end(&mut host, &mut supervisor, &output);
 

@@ -75,10 +75,12 @@ impl<R: Registrar> Host<R> {
     /// Loads the settings and takes the shortcuts.
     pub fn start(dir: PathBuf, registrar: R, preferred_languages: Vec<String>) -> Self {
         let settings::Loaded {
-            settings,
+            mut settings,
             store,
             notice,
         } = settings::load(&dir);
+        // Japanese is on trial: chosen in developer mode, it lasts until the app quits.
+        settings.spoken_language = SpokenLanguage::default();
         let mut shortcuts = Registration::new(registrar);
         shortcuts.resume(&settings.shortcuts);
         let session = Session {
@@ -163,6 +165,8 @@ impl<R: Registrar> Host<R> {
     pub fn change(&mut self, change: Change) {
         let mut next = self.settings.clone();
         match change {
+            // On trial, so the window greys it out too.
+            Change::SpokenLanguage(_) if !self.session.developer_open => return,
             Change::Translation(on) => next.translation = on,
             Change::LinesHeld(lines) => next.lines_held = lines,
             Change::TextSize(size) => next.text_size = size,
@@ -472,21 +476,45 @@ mod tests {
         assert_eq!(host.wanted(), Some(SpeechModel::Medium.into()));
     }
 
+    fn heard(host: &Host<Fake>) -> Option<SpokenLanguage> {
+        host.wanted().map(|wanted| wanted.language)
+    }
+
     #[test]
-    fn another_spoken_language_is_a_new_run_of_the_helper_and_is_saved() {
+    fn japanese_chosen_in_developer_mode_lasts_until_the_app_quits() {
         let dir = TempDir::new();
         let mut host = start(&dir);
-        let before = host.wanted();
+        host.open_settings(true);
         host.change(change(r#"{"kind":"spokenLanguage","value":"ja"}"#));
-        assert_ne!(host.wanted(), before);
-        assert_eq!(
-            host.wanted().map(|wanted| wanted.language),
-            Some(SpokenLanguage::Japanese)
-        );
-        assert_eq!(
-            start(&dir).settings().spoken_language,
-            SpokenLanguage::Japanese
-        );
+        host.close_settings();
+        assert_eq!(heard(&host), Some(SpokenLanguage::Japanese));
+        assert_eq!(heard(&start(&dir)), Some(SpokenLanguage::English));
+    }
+
+    #[test]
+    fn saved_japanese_starts_in_english_and_keeps_the_rest() {
+        let dir = TempDir::new();
+        std::fs::write(
+            dir.0.join(settings::FILE_NAME),
+            r#"{"linesHeld":5,"nativeLanguage":"ja","spokenLanguage":"ja"}"#,
+        )
+        .unwrap();
+        let mut host = start(&dir);
+        assert_eq!(heard(&host), Some(SpokenLanguage::English));
+        assert_eq!(host.settings().lines_held, 5);
+        assert_eq!(host.settings().native_language, NativeLanguage::Japanese);
+        assert_eq!(host.snapshot().session.notice, None);
+    }
+
+    #[test]
+    fn the_spoken_language_cannot_change_outside_developer_mode() {
+        let dir = TempDir::new();
+        let mut host = start(&dir);
+        host.open_settings(false);
+        host.change(change(r#"{"kind":"spokenLanguage","value":"ja"}"#));
+        assert_eq!(heard(&host), Some(SpokenLanguage::English));
+        host.change(change(r#"{"kind":"nativeLanguage","value":"ja"}"#));
+        assert_eq!(host.settings().native_language, NativeLanguage::Japanese);
     }
 
     #[test]

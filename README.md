@@ -24,7 +24,7 @@ Start or stop, show or hide, Settings and Quit are in the "CC" menu bar menu. Sh
 
 macOS asks for permission to record system audio the first time captions start. Without it the strip says it hears nothing.
 
-You choose the spoken language in Settings: English (the default) or Japanese. Japanese captions use a smaller model, and each language's model is downloaded the first time you choose it.
+The spoken language is English by default. Japanese is on trial, so the setting is greyed out until you open developer mode: hold Option while you choose Settings in the CC menu. Japanese then stays on until you quit the app, and each start is in English. Japanese captions use a smaller model, and each language's model is downloaded the first time you choose it.
 
 Your language can be Traditional Chinese, Simplified Chinese, Japanese, Korean, Spanish, French, German, Italian, Portuguese, or English. If it is the spoken one, the captions show alone. Translation needs Apple's language pack: System Settings, General, Language & Region, Translation Languages, then download the spoken language and yours (Chinese is listed as Chinese (Mandarin, Traditional) or (Mandarin, Simplified)). Captions work without it.
 

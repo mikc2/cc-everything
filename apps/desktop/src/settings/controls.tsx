@@ -75,15 +75,17 @@ interface SelectRowProps<T extends string> {
   label: string;
   value: T;
   options: readonly { value: T; label: string }[];
+  disabled?: boolean;
   onChange(value: T): void;
 }
 
-export function SelectRow<T extends string>({ label, value, options, onChange }: SelectRowProps<T>) {
+export function SelectRow<T extends string>({ label, value, options, disabled = false, onChange }: SelectRowProps<T>) {
   return (
     <label className="row">
       <span>{label}</span>
       <select
         value={value}
+        disabled={disabled}
         onChange={(event) => {
           const chosen = options.find((option) => option.value === event.target.value);
           if (chosen) onChange(chosen.value);
