@@ -5,7 +5,7 @@
 
 use crate::captions::{Captions, Message};
 use crate::i18n::{Key, Text};
-use crate::settings::SpeechModel;
+use crate::settings::{NativeLanguage, SpeechModel};
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Stdio};
@@ -96,19 +96,35 @@ fn read(mut output: impl BufRead, run: u64, sink: &(dyn Fn(u64, Output) + Send +
     sink(run, Output::Ended);
 }
 
+/// What a run of the helper is started with. A change to any of it restarts it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Wanted {
+    pub model: SpeechModel,
+    pub translate_to: NativeLanguage,
+}
+
+impl From<SpeechModel> for Wanted {
+    fn from(model: SpeechModel) -> Wanted {
+        Wanted {
+            model,
+            translate_to: NativeLanguage::default(),
+        }
+    }
+}
+
 pub struct Supervisor {
-    command: Box<dyn Fn(SpeechModel) -> Command + Send>,
+    command: Box<dyn Fn(Wanted) -> Command + Send>,
     sink: Sink,
     patience: Duration,
     /// What was last asked for. It stays when a helper dies, so that one is
     /// started again only when asked afresh, never in a loop.
-    wanted: Option<SpeechModel>,
+    wanted: Option<Wanted>,
     process: Option<(u64, Process)>,
     stopping: Vec<JoinHandle<()>>,
 }
 
 impl Supervisor {
-    pub fn new(command: impl Fn(SpeechModel) -> Command + Send + 'static, sink: Sink) -> Self {
+    pub fn new(command: impl Fn(Wanted) -> Command + Send + 'static, sink: Sink) -> Self {
         Supervisor {
             command: Box::new(command),
             sink,
@@ -120,18 +136,19 @@ impl Supervisor {
     }
 
     /// Starts, stops or swaps the helper if what is wanted has changed.
-    pub fn want(&mut self, wanted: Option<SpeechModel>, captions: &mut Captions) {
+    pub fn want(&mut self, wanted: Option<Wanted>, captions: &mut Captions) {
         if wanted == self.wanted {
             return;
         }
         self.wanted = wanted;
         self.stop();
-        let Some(model) = wanted else {
+        let Some(wanted) = wanted else {
             captions.off();
             return;
         };
         let run = captions.begin();
-        match Process::start(&(self.command)(model), run, self.sink.clone()) {
+        captions.translating_into(run, wanted.translate_to);
+        match Process::start(&(self.command)(wanted), run, self.sink.clone()) {
             Ok(process) => self.process = Some((run, process)),
             Err(e) => {
                 eprintln!("[helper] couldn't start: {e}");
@@ -176,14 +193,14 @@ mod tests {
     use std::sync::mpsc::{self, Receiver};
 
     /// A shell script standing in for the helper. Nothing here can hear anything.
-    fn fake(script: &'static str) -> impl Fn(SpeechModel) -> Command + Send + 'static {
-        move |model| Command {
+    fn fake(script: &'static str) -> impl Fn(Wanted) -> Command + Send + 'static {
+        move |wanted| Command {
             program: "/bin/sh".into(),
             args: vec![
                 "-c".into(),
                 script.into(),
                 "fake".into(),
-                format!("{model:?}"),
+                format!("{:?}", wanted.model),
             ],
         }
     }
@@ -255,7 +272,7 @@ mod tests {
                echo '{"event":"status","state":"ended"}'"#,
         );
         let mut captions = Captions::default();
-        supervisor.want(Some(SpeechModel::Medium), &mut captions);
+        supervisor.want(Some(SpeechModel::Medium.into()), &mut captions);
         run_to_end(&mut supervisor, &output, &mut captions);
         let lines = captions.lines();
         assert_eq!(lines.len(), 1);
@@ -270,12 +287,12 @@ mod tests {
         // Far longer than `next` waits, so that only its input closing can end it in time.
         supervisor.patience = Duration::from_secs(60);
         let mut captions = Captions::default();
-        supervisor.want(Some(SpeechModel::Medium), &mut captions);
+        supervisor.want(Some(SpeechModel::Medium.into()), &mut captions);
         let (pid, model) = pid_and_model(&output);
         assert_eq!(model, "Medium");
         assert!(alive(pid));
         // Asking for the same again changes nothing.
-        supervisor.want(Some(SpeechModel::Medium), &mut captions);
+        supervisor.want(Some(SpeechModel::Medium.into()), &mut captions);
         assert!(alive(pid));
         supervisor.want(None, &mut captions);
         assert_eq!(next(&output), (1, Output::Ended));
@@ -288,9 +305,9 @@ mod tests {
     fn another_model_means_another_helper() {
         let (mut supervisor, output) = supervisor(WAITS);
         let mut captions = Captions::default();
-        supervisor.want(Some(SpeechModel::Medium), &mut captions);
+        supervisor.want(Some(SpeechModel::Medium.into()), &mut captions);
         let (first, _) = pid_and_model(&output);
-        supervisor.want(Some(SpeechModel::Small), &mut captions);
+        supervisor.want(Some(SpeechModel::Small.into()), &mut captions);
         let mut seen = Vec::new();
         while seen.len() < 3 {
             seen.push(next(&output));
@@ -311,7 +328,7 @@ mod tests {
         );
         supervisor.patience = Duration::from_millis(200);
         let mut captions = Captions::default();
-        supervisor.want(Some(SpeechModel::Medium), &mut captions);
+        supervisor.want(Some(SpeechModel::Medium.into()), &mut captions);
         let (pid, _) = pid_and_model(&output);
         let began = Instant::now();
         supervisor.shut_down();
@@ -323,14 +340,14 @@ mod tests {
     fn a_helper_that_dies_is_not_started_again_until_asked() {
         let (mut supervisor, output) = supervisor("exit 1");
         let mut captions = Captions::default();
-        supervisor.want(Some(SpeechModel::Medium), &mut captions);
+        supervisor.want(Some(SpeechModel::Medium.into()), &mut captions);
         run_to_end(&mut supervisor, &output, &mut captions);
         assert_eq!(captions.status().phase, Phase::Failed);
-        supervisor.want(Some(SpeechModel::Medium), &mut captions);
+        supervisor.want(Some(SpeechModel::Medium.into()), &mut captions);
         assert!(output.recv_timeout(Duration::from_millis(200)).is_err());
         // Stop and start is asking afresh.
         supervisor.want(None, &mut captions);
-        supervisor.want(Some(SpeechModel::Medium), &mut captions);
+        supervisor.want(Some(SpeechModel::Medium.into()), &mut captions);
         assert_eq!(next(&output).1, Output::Ended);
     }
 
@@ -344,7 +361,7 @@ mod tests {
             Arc::new(|_, _| {}),
         );
         let mut captions = Captions::default();
-        supervisor.want(Some(SpeechModel::Medium), &mut captions);
+        supervisor.want(Some(SpeechModel::Medium.into()), &mut captions);
         assert_eq!(captions.status().phase, Phase::Failed);
         let problem = captions.status().problem.clone().unwrap();
         assert!(problem.render(Language::English).contains("couldn't start"));

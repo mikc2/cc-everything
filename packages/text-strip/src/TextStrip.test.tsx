@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { CaptionView } from "./captions.ts";
 import { TextStrip } from "./TextStrip.tsx";
 
-const line = { id: "1", text: "Meet me at nine.", translation: null, final: true };
+const line = { id: "1", text: "Meet me at nine.", translation: null, translationLang: "zh-Hant", final: true };
 const draw = (view: CaptionView, showTranslation = true, awaitTranslation = true, showLag = false) =>
   renderToStaticMarkup(
     <TextStrip
@@ -11,7 +11,6 @@ const draw = (view: CaptionView, showTranslation = true, awaitTranslation = true
       showTranslation={showTranslation}
       awaitTranslation={awaitTranslation}
       textSize={23}
-      translationLang="zh-Hant"
       scrolledBackHeading={({ linesBack, newBelow }) => `${linesBack} back, ${newBelow} new`}
       returnHint="Down: return to live"
       showLag={showLag}
@@ -41,4 +40,12 @@ test("scrolled back shows both counts and a text hint, never a button", () => {
   expect(html).toContain("1 back, 3 new");
   expect(html).toContain("Down: return to live");
   expect(html).not.toContain("<button");
+});
+
+test("each line is marked with the language of its own translation", () => {
+  const lines = [
+    { ...line, translation: "九點見。" },
+    { ...line, id: "2", translation: "9時に会おう。", translationLang: "ja" },
+  ];
+  expect(draw({ kind: "live", lines }).match(/lang="[^"]+"/g)).toEqual(['lang="zh-Hant"', 'lang="ja"']);
 });

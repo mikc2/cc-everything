@@ -46,15 +46,16 @@ export default function StripApp() {
       <TextStrip
         view={captionView(captions, held)}
         showTranslation={settings.translation}
-        awaitTranslation={status.translator !== "languagePackMissing" && status.translator !== "unavailable"}
+        awaitTranslation={
+          settings.nativeLanguage !== "en" && status.translator !== "languagePackMissing" && status.translator !== "unavailable"
+        }
         textSize={settings.textSize}
-        translationLang="zh-Hant"
         scrolledBackHeading={({ linesBack, newBelow }) => t("strip.scrolledBack", { count: linesBack, newBelow })}
         returnHint={t("strip.returnHint", { keys: shortcutLabel(settings.shortcuts.returnLive, platform, "words", t) })}
         showLag={settings.showLag}
       />
       {/* Last, so they stay on screen when a tall strip is clipped from the top. */}
-      {statusNotes(status, settings.translation, captions.lines.length, t).map((note) => (
+      {statusNotes(status, settings, captions.lines.length, t).map((note) => (
         <div key={note.text} className="status-note">
           {note.text}
         </div>

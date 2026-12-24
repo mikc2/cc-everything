@@ -16,6 +16,7 @@ const good: Snapshot = {
     speechModel: "medium",
     showLag: false,
     appLanguage: "system",
+    nativeLanguage: "zh-Hant",
   },
   session: { running: true, stripVisible: true, developerOpen: false, notice: null },
   captions: { phase: "listening", silent: false, translator: null, problem: null },
@@ -40,7 +41,7 @@ test.each([
   expect(() => parseSnapshot(bad)).toThrow("unreadable");
 });
 
-const line = { id: "1-2", text: "Hello.", translation: null, final: true, lag: 0.4 };
+const line = { id: "1-2", text: "Hello.", translation: null, translationLang: "zh-Hant", final: true, lag: 0.4 } as const;
 
 test("reads the host's caption lines", () => {
   expect(parseLines([line, { ...line, translation: "哈囉。" }])).toEqual([line, { ...line, translation: "哈囉。" }]);

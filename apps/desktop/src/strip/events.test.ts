@@ -21,13 +21,13 @@ test("a strip on screen stays where the reader left it", () => {
   expect(offScreenEvents({ running: true, stripVisible: true })).toEqual([]);
 });
 
-const said = { id: "1-1", text: "Hello.", translation: null, final: false, lag: 0.3 };
+const said = { id: "1-1", text: "Hello.", translation: null, translationLang: "zh-Hant", final: false, lag: 0.3 } as const;
 
 test("a host line grows, ends and gets its translation", () => {
   const state = [said, { ...said, final: true }, { ...said, final: true, translation: "哈囉。" }]
     .flatMap(lineEvents)
     .reduce(captionsReducer, emptyCaptions);
-  expect(state.lines).toEqual([{ id: "1-1", text: "Hello.", translation: "哈囉。", final: true, lag: 0.3 }]);
+  expect(state.lines).toEqual([{ id: "1-1", text: "Hello.", translation: "哈囉。", translationLang: "zh-Hant", final: true, lag: 0.3 }]);
 });
 
 test("an older copy of a line cannot undo a newer one", () => {

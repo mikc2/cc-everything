@@ -5,8 +5,9 @@ import { statusNotes } from "./notes.ts";
 
 const listening: CaptionStatus = { phase: "listening", silent: false, translator: "ready", problem: null };
 const t = i18n.getFixedT("en");
+const wanted = { translation: true, nativeLanguage: "zh-Hant" } as const;
 const said = (status: Partial<CaptionStatus>, translation = true, lines = 2) =>
-  statusNotes({ ...listening, ...status }, translation, lines, t)
+  statusNotes({ ...listening, ...status }, { ...wanted, translation }, lines, t)
     .map((note) => note.text)
     .join(" ");
 
@@ -18,17 +19,17 @@ test("nothing is said while captions are coming through", () => {
 test("silence says how to check the permission", () => {
   expect(said({ silent: true })).toContain("Hearing nothing");
   expect(said({ silent: true })).toContain("System Audio Recording Only");
-  expect(statusNotes({ ...listening, silent: true }, true, 0, t)[0]?.pane).toBe("audioPermission");
+  expect(statusNotes({ ...listening, silent: true }, wanted, 0, t)[0]?.pane).toBe("audioPermission");
 });
 
-test("a missing language pack is explained only if Chinese is wanted", () => {
+test("a missing language pack is explained only if a translation is wanted", () => {
   expect(said({ translator: "languagePackMissing" })).toContain("Translation Languages");
   expect(said({ translator: "languagePackMissing" }, false)).toBe("");
   expect(said({ translator: "unavailable" })).toContain("continue in English");
 });
 
 test("both can be told at once", () => {
-  expect(statusNotes({ ...listening, silent: true, translator: "languagePackMissing" }, true, 0, t)).toHaveLength(2);
+  expect(statusNotes({ ...listening, silent: true, translator: "languagePackMissing" }, wanted, 0, t)).toHaveLength(2);
 });
 
 test("a failure says why and what to do, and nothing stale besides", () => {
@@ -48,4 +49,12 @@ test("a problem while listening is told, and gone once it clears", () => {
 
 test("stopped captions have nothing to say", () => {
   expect(said({ phase: "off", translator: null })).toBe("");
+});
+
+test("the missing language pack is the reader's own", () => {
+  const status = { ...listening, translator: "languagePackMissing" } as const;
+  const [note] = statusNotes(status, { translation: true, nativeLanguage: "ja" }, 1, t);
+  expect(note?.text).toContain("No 日本語 yet");
+  expect(note?.text).toContain("English and Japanese");
+  expect(statusNotes(status, { translation: true, nativeLanguage: "en" }, 1, t)).toEqual([]);
 });

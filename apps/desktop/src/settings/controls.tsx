@@ -12,14 +12,15 @@ export function Group({ title, children }: { title: string; children: ReactNode 
 interface CheckRowProps {
   label: string;
   checked: boolean;
+  disabled?: boolean;
   onChange(checked: boolean): void;
 }
 
-export function CheckRow({ label, checked, onChange }: CheckRowProps) {
+export function CheckRow({ label, checked, disabled = false, onChange }: CheckRowProps) {
   return (
     <label className="row">
       <span>{label}</span>
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
     </label>
   );
 }

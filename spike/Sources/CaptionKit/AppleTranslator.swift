@@ -4,14 +4,15 @@ import Translation
 /// Apple's on-device Translation framework. Needs macOS 26 and an installed language pack.
 public enum AppleTranslator {
   public static func installHint(_ target: TranslationTarget) -> String {
-    let pack = target == .chinese ? "Chinese, Mandarin, Traditional" : "Japanese"
     return "install it in System Settings, General, Language & Region, Translation Languages "
-      + "(English and \(pack)), then run again"
+      + "(English and \(target.packName)), then run again"
   }
 
   /// Fails, and never asks for a download, when the pack is not installed. On macOS 26.4 and later
   /// this asks for the high fidelity strategy, since accuracy matters most.
-  public static func load(to target: TranslationTarget = .chinese) async throws -> any Translator {
+  public static func load(to target: TranslationTarget = .traditionalChinese) async throws
+    -> any Translator
+  {
     guard #available(macOS 26.0, *) else {
       throw TranslationProblem.unavailable("Apple translation needs macOS 26 or later")
     }

@@ -41,13 +41,15 @@ fn captioning(file: PathBuf, dir: &TempDir) -> (Host<Fake>, Supervisor, Receiver
         let _ = send.lock().unwrap().send((run, output));
     });
     let supervisor = Supervisor::new(
-        move |model| Command {
+        move |wanted| Command {
             program: HELPER.into(),
             args: vec![
                 "--file".into(),
                 file.to_str().unwrap().into(),
                 "--model".into(),
-                model.name().into(),
+                wanted.model.name().into(),
+                "--translate-to".into(),
+                wanted.translate_to.code().into(),
             ],
         },
         sink,
@@ -66,8 +68,8 @@ fn english_and_chinese_reach_the_hosts_state() {
          [[slnc 2000]] We should leave before the storm reaches the valley.",
     );
     let (mut host, mut supervisor, output) = captioning(file, &dir);
-    let wanted = host.wanted_model();
-    assert_eq!(wanted, Some(SpeechModel::Medium));
+    let wanted = host.wanted();
+    assert_eq!(wanted, Some(SpeechModel::Medium.into()));
     supervisor.want(wanted, host.captions_mut());
     loop {
         match output.recv_timeout(Duration::from_secs(120)).unwrap() {

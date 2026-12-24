@@ -77,7 +77,7 @@ fn update(app: &AppHandle, change: impl FnOnce(&mut Host<PluginRegistrar>)) {
     let (snapshot, shown) = {
         let mut host = lock(&state.host);
         change(&mut host);
-        let wanted = host.wanted_model();
+        let wanted = host.wanted();
         lock(&state.helper).want(wanted, host.captions_mut());
         (host.snapshot(), host.strip_shown())
     };
@@ -189,12 +189,18 @@ fn on_helper(app: &AppHandle, run: u64, output: Output) {
 }
 
 /// The only command that captures the system's sound. Tests never build it.
-fn live_helper(program: PathBuf) -> impl Fn(settings::SpeechModel) -> helper::Command {
-    move |model| helper::Command {
+fn live_helper(program: PathBuf) -> impl Fn(helper::Wanted) -> helper::Command {
+    move |wanted| helper::Command {
         program: program.clone(),
-        args: ["--system-audio", "--model", model.name()]
-            .map(str::to_owned)
-            .to_vec(),
+        args: [
+            "--system-audio",
+            "--model",
+            wanted.model.name(),
+            "--translate-to",
+            wanted.translate_to.code(),
+        ]
+        .map(str::to_owned)
+        .to_vec(),
     }
 }
 
