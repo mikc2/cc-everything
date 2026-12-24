@@ -1,11 +1,11 @@
 import Dispatch
 import Foundation
 
-/// An English caption line in, the same line in the reader's language out. Language tags,
-/// subprocesses and sessions stay inside the adapters.
+/// A caption line in, the same line in the reader's language out. Subprocesses and sessions stay
+/// inside the adapters, and each one is made for one pair of languages.
 public protocol Translator: Sendable {
   /// Callers translate one line at a time.
-  func translate(_ english: String) async throws -> String
+  func translate(_ text: String) async throws -> String
   /// Releases whatever the translator holds, and fails a translation still waiting. Safe to call
   /// twice.
   func close()
@@ -32,11 +32,11 @@ public enum TranslationProblem: Error, Equatable, CustomStringConvertible {
 
 extension Translator {
   /// `translate` with a deadline. A translator that misses it may still be busy, so close it.
-  public func translate(_ english: String, within seconds: Double) async throws -> String {
+  public func translate(_ text: String, within seconds: Double) async throws -> String {
     try await withCheckedThrowingContinuation { continuation in
       let once = Once(continuation)
       Task {
-        do { once.resume(.success(try await translate(english))) } catch {
+        do { once.resume(.success(try await translate(text))) } catch {
           once.resume(.failure(error))
         }
       }

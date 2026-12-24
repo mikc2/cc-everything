@@ -49,21 +49,47 @@ html.strip-window,
   font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 
-.row:has(input:disabled) {
-  color: #8a8a90;
+.row:has(input:disabled, select:disabled) {
+  color: var(--disabled);
 }
 
 .settings .hint {
   margin: 0;
   padding: 8px 16px;
   font-size: 12px;
-  color: #55555a;
+  color: var(--muted);
 }
 
+/* Follows the system's appearance. The strip doesn't: it sits on top of video. */
 html.settings-window {
-  color-scheme: light;
-  background: #f0f0f3;
-  color: #1d1d1f;
+  color-scheme: light dark;
+  --window: #f0f0f3;
+  --card: #ffffff;
+  --button: #ffffff;
+  --button-border: #b8b8bf;
+  --divider: #e3e3e6;
+  --text: #1d1d1f;
+  --muted: #55555a;
+  --disabled: #8a8a90;
+  --error: #b3261e;
+  --warning: #7a5200;
+  background: var(--window);
+  color: var(--text);
+}
+
+@media (prefers-color-scheme: dark) {
+  html.settings-window {
+    --window: #1e1e20;
+    --card: #2c2c2e;
+    --button: #454548;
+    --button-border: #636368;
+    --divider: #3f3f42;
+    --text: #f2f2f4;
+    --muted: #b4b4ba;
+    --disabled: #7c7c83;
+    --error: #ff8a80;
+    --warning: #e6b450;
+  }
 }
 
 .settings {
@@ -76,16 +102,16 @@ html.settings-window {
 .group h2 {
   margin: 0 0 6px;
   font-size: 13px;
-  color: #55555a;
+  color: var(--muted);
 }
 
 .rows {
-  background: #ffffff;
+  background: var(--card);
   border-radius: 10px;
 }
 
 .rows > * + * {
-  border-top: 1px solid #e3e3e6;
+  border-top: 1px solid var(--divider);
 }
 
 .row {
@@ -122,15 +148,15 @@ html.settings-window {
 
 .row button {
   padding: 4px 12px;
-  border: 1px solid #b8b8bf;
+  border: 1px solid var(--button-border);
   border-radius: 6px;
-  background: #ffffff;
+  background: var(--button);
 }
 
 .note,
 .footnote {
   font-size: 12px;
-  color: #55555a;
+  color: var(--muted);
 }
 
 .footnote,
@@ -160,9 +186,9 @@ html.settings-window {
 .attention button {
   font: inherit;
   padding: 4px 12px;
-  border: 1px solid #b8b8bf;
+  border: 1px solid var(--button-border);
   border-radius: 6px;
-  background: #ffffff;
+  background: var(--button);
 }
 
 .shortcut > p {
@@ -170,9 +196,9 @@ html.settings-window {
 }
 
 .error {
-  color: #b3261e;
+  color: var(--error);
 }
 
 .warning {
-  color: #7a5200;
+  color: var(--warning);
 }

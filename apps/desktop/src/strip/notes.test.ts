@@ -5,7 +5,7 @@ import { statusNotes } from "./notes.ts";
 
 const listening: CaptionStatus = { phase: "listening", silent: false, translator: "ready", problem: null };
 const t = i18n.getFixedT("en");
-const wanted = { translation: true, nativeLanguage: "zh-Hant" } as const;
+const wanted = { translation: true, nativeLanguage: "zh-Hant", spokenLanguage: "en" } as const;
 const said = (status: Partial<CaptionStatus>, translation = true, lines = 2) =>
   statusNotes({ ...listening, ...status }, { ...wanted, translation }, lines, t)
     .map((note) => note.text)
@@ -53,8 +53,19 @@ test("stopped captions have nothing to say", () => {
 
 test("the missing language pack is the reader's own", () => {
   const status = { ...listening, translator: "languagePackMissing" } as const;
-  const [note] = statusNotes(status, { translation: true, nativeLanguage: "ja" }, 1, t);
+  const [note] = statusNotes(status, { ...wanted, nativeLanguage: "ja" }, 1, t);
   expect(note?.text).toContain("No 日本語 yet");
   expect(note?.text).toContain("English and Japanese");
-  expect(statusNotes(status, { translation: true, nativeLanguage: "en" }, 1, t)).toEqual([]);
+  expect(statusNotes(status, { ...wanted, nativeLanguage: "en" }, 1, t)).toEqual([]);
+});
+
+test("a translation is wanted whenever the reader's language is not the one heard", () => {
+  const status = { ...listening, translator: "languagePackMissing" } as const;
+  const japanese = { ...wanted, spokenLanguage: "ja" } as const;
+  const [note] = statusNotes(status, { ...japanese, nativeLanguage: "en" }, 1, t);
+  expect(note?.text).toContain("No English yet");
+  expect(note?.text).toContain("Japanese and English");
+  expect(statusNotes(status, { ...japanese, nativeLanguage: "ja" }, 1, t)).toEqual([]);
+  const [unavailable] = statusNotes({ ...status, translator: "unavailable" }, japanese, 1, t);
+  expect(unavailable?.text).toContain("continue in Japanese");
 });

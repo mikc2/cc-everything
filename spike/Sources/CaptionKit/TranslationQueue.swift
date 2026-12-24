@@ -60,15 +60,15 @@ public final class TranslationQueue: Sendable {
   }
 
   private static func translate(
-    _ english: String, with translator: any Translator, within timeout: Double
+    _ text: String, with translator: any Translator, within timeout: Double
   ) async -> Result<String, TranslationProblem> {
     // A line can end with no words left in it.
-    if english.isEmpty { return .success("") }
+    if text.isEmpty { return .success("") }
     do {
-      let chinese = try await translator.translate(english, within: timeout)
+      let translated = try await translator.translate(text, within: timeout)
         .split(whereSeparator: \.isNewline).joined(separator: " ")
-      if chinese.isEmpty { return .failure(.unavailable("the translator returned nothing")) }
-      return .success(chinese)
+      if translated.isEmpty { return .failure(.unavailable("the translator returned nothing")) }
+      return .success(translated)
     } catch let problem as TranslationProblem {
       return .failure(problem)
     } catch {

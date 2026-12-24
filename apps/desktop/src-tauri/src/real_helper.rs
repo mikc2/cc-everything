@@ -1,13 +1,13 @@
 //! The real `cc-helper` on a sound file, into the host's state. Left out of the
-//! usual run: it needs the built helper, the medium speech model and Apple's
-//! English to Traditional Chinese language pack. Run with
+//! usual run: it needs the built helper, the medium English and small Japanese
+//! speech models, and Apple's language packs from both into Traditional Chinese. Run with
 //! `bun run test:helper`. It is only ever given a file, so it hears nothing.
 
 use crate::captions::{Captions, Message, Phase, TranslatorState};
 use crate::helper::{Command, Output, Sink, Supervisor};
-use crate::host::Host;
-use crate::settings::SpeechModel;
+use crate::host::{Change, Host};
 use crate::settings::tests::TempDir;
+use crate::settings::{SpeechModel, SpokenLanguage};
 use crate::shortcuts::tests::Fake;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -22,10 +22,15 @@ const HELPER: &str = concat!(
 );
 
 /// Writes `words` as speech in a WAV file. `say -o` plays nothing.
-fn say(dir: &Path, words: &str) -> PathBuf {
+fn say(dir: &Path, voice: &str, words: &str) -> PathBuf {
     let path = dir.join("speech.wav");
+    // One at a time: several `say` at once have been seen to wait on each other for ever.
+    static SAYING: Mutex<()> = Mutex::new(());
+    let _one = SAYING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let said = std::process::Command::new("/usr/bin/say")
-        .args(["-v", "Samantha", "--data-format=LEI16@16000", "-o"])
+        .args(["-v", voice, "--data-format=LEI16@16000", "-o"])
         .args([path.as_os_str(), words.as_ref()])
         .status()
         .unwrap();
@@ -48,6 +53,8 @@ fn captioning(file: PathBuf, dir: &TempDir) -> (Host<Fake>, Supervisor, Receiver
                 file.to_str().unwrap().into(),
                 "--model".into(),
                 wanted.model.name().into(),
+                "--language".into(),
+                wanted.language.code().into(),
                 "--translate-to".into(),
                 wanted.translate_to.code().into(),
             ],
@@ -58,18 +65,13 @@ fn captioning(file: PathBuf, dir: &TempDir) -> (Host<Fake>, Supervisor, Receiver
     (host, supervisor, receive)
 }
 
-#[test]
-#[ignore = "runs the real helper"]
-fn english_and_chinese_reach_the_hosts_state() {
-    let dir = TempDir::new();
-    let file = say(
-        &dir.0,
-        "The lighthouse keeper painted seven purple bicycles yesterday afternoon. \
-         [[slnc 2000]] We should leave before the storm reaches the valley.",
-    );
-    let (mut host, mut supervisor, output) = captioning(file, &dir);
+/// Captions the host's wanted run to the end of its file.
+fn caption_to_the_end(
+    host: &mut Host<Fake>,
+    supervisor: &mut Supervisor,
+    output: &Receiver<(u64, Output)>,
+) {
     let wanted = host.wanted();
-    assert_eq!(wanted, Some(SpeechModel::Medium.into()));
     supervisor.want(wanted, host.captions_mut());
     loop {
         match output.recv_timeout(Duration::from_secs(120)).unwrap() {
@@ -85,10 +87,10 @@ fn english_and_chinese_reach_the_hosts_state() {
     }
     supervisor.shut_down();
 
-    let lines = host.captions().lines();
-    for line in &lines {
+    for line in &host.captions().lines() {
         println!(
-            "EN {}\nZH {}",
+            "{} {}\nZH {}",
+            line.lang.code(),
             line.text,
             line.translation.as_deref().unwrap_or("-")
         );
@@ -101,14 +103,17 @@ fn english_and_chinese_reach_the_hosts_state() {
         "{status:?}"
     );
     assert!(!status.silent);
-    let english: String = lines.iter().map(|line| line.text.to_lowercase()).collect();
-    for word in ["lighthouse", "bicycles", "valley"] {
-        assert!(english.contains(word), "{english}");
-    }
-    assert!(lines.len() >= 2);
+}
+
+/// Every line is finished, tagged with what was heard and has Chinese under it.
+fn assert_chinese_under_each(host: &Host<Fake>, heard: SpokenLanguage) {
+    let lines = host.captions().lines();
+    assert!(lines.len() >= 2, "{lines:?}");
     for line in &lines {
         let chinese = line.translation.as_deref().unwrap_or_default();
         assert!(line.is_final, "{line:?}");
+        assert_eq!(line.lang, heard, "{line:?}");
+        assert_ne!(chinese, line.text, "{line:?}");
         assert!(
             chinese
                 .chars()
@@ -116,6 +121,54 @@ fn english_and_chinese_reach_the_hosts_state() {
             "{line:?}"
         );
     }
+}
+
+fn heard(host: &Host<Fake>) -> String {
+    let lines = host.captions().lines();
+    lines.iter().map(|line| line.text.to_lowercase()).collect()
+}
+
+#[test]
+#[ignore = "runs the real helper"]
+fn english_and_chinese_reach_the_hosts_state() {
+    let dir = TempDir::new();
+    let file = say(
+        &dir.0,
+        "Samantha",
+        "The lighthouse keeper painted seven purple bicycles yesterday afternoon. \
+         [[slnc 2000]] We should leave before the storm reaches the valley.",
+    );
+    let (mut host, mut supervisor, output) = captioning(file, &dir);
+    assert_eq!(host.wanted(), Some(SpeechModel::Medium.into()));
+    caption_to_the_end(&mut host, &mut supervisor, &output);
+
+    let english = heard(&host);
+    for word in ["lighthouse", "bicycles", "valley"] {
+        assert!(english.contains(word), "{english}");
+    }
+    assert_chinese_under_each(&host, SpokenLanguage::English);
+}
+
+#[test]
+#[ignore = "runs the real helper"]
+fn japanese_and_chinese_reach_the_hosts_state() {
+    let dir = TempDir::new();
+    let file = say(
+        &dir.0,
+        "Kyoko",
+        "今朝は駅の近くの喫茶店でコーヒーを飲みました。\
+         [[slnc 2000]] 明日は雨が降るかもしれません。",
+    );
+    let (mut host, mut supervisor, output) = captioning(file, &dir);
+    host.open_settings(true);
+    host.change(Change::SpokenLanguage(SpokenLanguage::Japanese));
+    caption_to_the_end(&mut host, &mut supervisor, &output);
+
+    let japanese = heard(&host);
+    for word in ["コーヒー", "雨"] {
+        assert!(japanese.contains(word), "{japanese}");
+    }
+    assert_chinese_under_each(&host, SpokenLanguage::Japanese);
 }
 
 fn alive(pid: u32) -> bool {
@@ -144,6 +197,7 @@ fn kill_the_app_when(until: &str) {
     let dir = TempDir::new();
     let file = say(
         &dir.0,
+        "Samantha",
         &"This sentence is here to take some time. ".repeat(12),
     );
     let mut parent = std::process::Command::new("/usr/bin/python3")
@@ -196,6 +250,7 @@ fn a_helper_ended_by_a_signal_is_a_failure() {
     let dir = TempDir::new();
     let file = say(
         &dir.0,
+        "Samantha",
         &"This sentence is here to take some time. ".repeat(12),
     );
     for signal in ["-TERM", "-INT", "-HUP"] {

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { captionFeed } from "./feed.ts";
 
-const line = (id: string) => ({ id, text: id, translation: null, translationLang: "zh-Hant" as const, final: true, lag: 0 });
+const line = (id: string) => ({ id, text: id, lang: "en" as const, translation: null, translationLang: "zh-Hant" as const, final: true, lag: 0 });
 
 test("earlier lines go ahead of those that arrived while asking for them", () => {
   const got: string[] = [];

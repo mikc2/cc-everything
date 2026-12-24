@@ -2,7 +2,7 @@
 //! is going. The other end of the protocol is `HelperMessage.swift`.
 
 use crate::i18n::{Key, Language, Text};
-use crate::settings::NativeLanguage;
+use crate::settings::{NativeLanguage, SpokenLanguage};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 
@@ -136,6 +136,8 @@ pub struct Line {
     /// Unique across every run of the helper.
     pub id: String,
     pub text: String,
+    /// The language `text` is in: the one its run was started to hear.
+    pub lang: SpokenLanguage,
     /// None while still to come, empty if there will be none.
     pub translation: Option<String>,
     /// The language `translation` is in: the one its run was started with.
@@ -158,8 +160,9 @@ pub struct Update {
 pub struct Captions {
     /// Counts the helpers there have been.
     run: u64,
-    /// What each run translates into. A run still stopping may finish its lines.
-    targets: HashMap<u64, NativeLanguage>,
+    /// What each run hears and translates into. A run still stopping may finish
+    /// its lines.
+    languages: HashMap<u64, (SpokenLanguage, NativeLanguage)>,
     /// Oldest first, each with the run that said it.
     lines: VecDeque<(u64, Line)>,
     status: Status,
@@ -187,8 +190,8 @@ impl Captions {
         self.run
     }
 
-    pub fn translating_into(&mut self, run: u64, language: NativeLanguage) {
-        self.targets.insert(run, language);
+    pub fn speaking(&mut self, run: u64, spoken: SpokenLanguage, into: NativeLanguage) {
+        self.languages.insert(run, (spoken, into));
     }
 
     /// Captions are not wanted. A helper still stopping can finish its lines,
@@ -282,11 +285,13 @@ impl Captions {
 
     fn caption(&mut self, run: u64, id: String, text: String, is_final: bool, lag: f64) -> Update {
         let found = self.lines.iter().position(|(_, line)| line.id == id);
+        let (lang, translation_lang) = self.languages.get(&run).copied().unwrap_or_default();
         let line = Line {
             id,
             text,
+            lang,
             translation: None,
-            translation_lang: self.targets.get(&run).copied().unwrap_or_default(),
+            translation_lang,
             is_final,
             lag,
         };
@@ -416,13 +421,13 @@ mod tests {
     }
 
     #[test]
-    fn a_line_keeps_the_language_its_own_run_translates_into() {
+    fn a_line_keeps_the_languages_of_its_own_run() {
         let mut captions = Captions::default();
         let first = captions.begin();
-        captions.translating_into(first, NativeLanguage::Japanese);
+        captions.speaking(first, SpokenLanguage::English, NativeLanguage::Japanese);
         captions.receive(first, caption("1", "Hi.", true));
         let second = captions.begin();
-        captions.translating_into(second, NativeLanguage::Korean);
+        captions.speaking(second, SpokenLanguage::Japanese, NativeLanguage::Korean);
         // The first helper is still stopping and finishes a line of its own.
         captions.receive(first, caption("2", "Bye.", true));
         captions.receive(second, caption("1", "Hello.", true));
@@ -432,6 +437,12 @@ mod tests {
             .map(|line| line.translation_lang.code())
             .collect();
         assert_eq!(languages, ["ja", "ja", "ko"]);
+        let heard: Vec<_> = captions
+            .lines()
+            .iter()
+            .map(|line| line.lang.code())
+            .collect();
+        assert_eq!(heard, ["en", "en", "ja"]);
     }
 
     /// The names `snapshot.ts` reads.
@@ -456,7 +467,8 @@ mod tests {
         assert_eq!(
             serde_json::to_value(&captions.lines()[0]).unwrap(),
             serde_json::json!({
-                "id": "1-1", "text": "Hi.", "translation": null, "translationLang": "zh-Hant",
+                "id": "1-1", "text": "Hi.", "lang": "en", "translation": null,
+                "translationLang": "zh-Hant",
                 "final": true, "lag": 0.2
             })
         );

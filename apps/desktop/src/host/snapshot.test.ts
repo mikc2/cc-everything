@@ -18,6 +18,7 @@ const good: Snapshot = {
     showLag: false,
     appLanguage: "system",
     nativeLanguage: "zh-Hant",
+    spokenLanguage: "en",
   },
   session: { running: true, stripVisible: true, developerOpen: false, notice: null },
   captions: { phase: "listening", silent: false, translator: null, problem: null },
@@ -39,17 +40,18 @@ test.each([
   { ...good, session: { ...good.session, notice: 4 } },
   { ...good, captions: { ...good.captions, phase: "hearing" } },
   { ...good, captions: { ...good.captions, translator: "opus" } },
+  { ...good, settings: { ...good.settings, spokenLanguage: "ko" } },
 ])("refuses %p", (bad) => {
   expect(() => parseSnapshot(bad)).toThrow("unreadable");
 });
 
-const line = { id: "1-2", text: "Hello.", translation: null, translationLang: "zh-Hant", final: true, lag: 0.4 } as const;
+const line = { id: "1-2", text: "Hello.", lang: "en", translation: null, translationLang: "zh-Hant", final: true, lag: 0.4 } as const;
 
 test("reads the host's caption lines", () => {
   expect(parseLines([line, { ...line, translation: "哈囉。" }])).toEqual([line, { ...line, translation: "哈囉。" }]);
 });
 
-test.each([null, { ...line, id: 7 }, { ...line, final: "yes" }, { ...line, translation: undefined }])(
+test.each([null, { ...line, id: 7 }, { ...line, final: "yes" }, { ...line, translation: undefined }, { ...line, lang: "ko" }])(
   "refuses the line %p",
   (bad) => {
     expect(() => parseLine(bad)).toThrow("unreadable");

@@ -1,4 +1,5 @@
 import Foundation
+import MoonshineVoice
 import Testing
 
 @testable import CaptionKit
@@ -301,6 +302,50 @@ struct HelperTests {
     #expect(throws: HelperOptions.Problem.self) {
       try HelperOptions(["--file", "a.wav", "--translate-to"])
     }
+  }
+
+  @Test func theLanguageHeardIsEnglishUnlessNamed() throws {
+    #expect(try HelperOptions(["--file", "a.wav"]).language == .english)
+    #expect(try HelperOptions(["--file", "a.wav", "--language", "ja"]).language == .japanese)
+    #expect(throws: HelperOptions.Problem.self) {
+      try HelperOptions(["--file", "a.wav", "--language", "ko"])
+    }
+    #expect(throws: HelperOptions.Problem.self) {
+      try HelperOptions(["--file", "a.wav", "--language"])
+    }
+  }
+
+  @Test(arguments: [
+    ("en", "en", nil), ("ja", "ja", nil), ("ja", "en", TranslationTarget.english),
+    ("en", "ja", .japanese), ("ja", "zh-Hant", .traditionalChinese),
+  ])
+  func nothingIsTranslatedIntoTheLanguageHeard(
+    spoken: String, native: String, expected: TranslationTarget?
+  ) throws {
+    let file = ["--file", "a.wav"]
+    let first = try HelperOptions(file + ["--language", spoken, "--translate-to", native])
+    let last = try HelperOptions(file + ["--translate-to", native, "--language", spoken])
+    #expect(first.translateTo == expected)
+    #expect(last.translateTo == expected)
+  }
+
+  @Test func japaneseHasNoMediumModelSoTheSmallOneStandsIn() {
+    #expect(CaptionModel.medium.arch(for: .japanese) == .smallStreaming)
+    #expect(CaptionModel.small.arch(for: .japanese) == .smallStreaming)
+    #expect(CaptionModel.tiny.arch(for: .japanese) == .tinyStreaming)
+    #expect(CaptionModel.medium.arch(for: .english) == .mediumStreaming)
+  }
+
+  @Test func spacesAreTakenFromBetweenJapaneseCharactersOnly() {
+    let japanese = SpokenLanguage.japanese
+    #expect(japanese.tidied(" もう昼 になって、 眺めながら 来月 ") == "もう昼になって、眺めながら来月")
+    #expect(japanese.tidied("これは New York の話") == "これは New York の話")
+    #expect(SpokenLanguage.english.tidied(" two words ") == "two words")
+  }
+
+  @Test func theHintNamesTheLanguageHeard() {
+    let hint = AppleTranslator.installHint(.english, from: .japanese)
+    #expect(hint.contains("Japanese and English"))
   }
 
   @Test func eachLanguageNamesItsOwnPack() {

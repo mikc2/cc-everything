@@ -65,3 +65,11 @@ test.each(["left", "center", "right"] as const)("every caption row is aligned %s
   const html = draw({ kind: "scrolledBack", lines, linesBack: 1, newBelow: 3 }, true, true, false, align);
   expect(html.match(/text-align:[a-z]+/g)).toEqual([`text-align:${align}`, `text-align:${align}`]);
 });
+
+test("the first line is marked with the language it was heard in, and older lines keep theirs", () => {
+  const lines = [
+    { ...line, lang: "en", translation: "九點見。" },
+    { ...line, id: "2", text: "九時に会おう", lang: "ja", translation: "" },
+  ];
+  expect(draw({ kind: "live", lines }).match(/lang="[^"]+"/g)).toEqual(['lang="en"', 'lang="zh-Hant"', 'lang="ja"']);
+});

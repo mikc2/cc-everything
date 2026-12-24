@@ -4,7 +4,6 @@
 use crate::captions::{Phase, TranslatorState};
 use crate::host::Snapshot;
 use crate::i18n::{Key, Language, t};
-use crate::settings::NativeLanguage;
 use crate::shortcuts::Shortcuts;
 use std::sync::{Mutex, PoisonError};
 use tauri::image::Image;
@@ -33,7 +32,7 @@ struct Contents {
     silent: bool,
     pack_missing: bool,
     /// The reader's language is the one heard, so there is nothing to translate.
-    english: bool,
+    one_line: bool,
     language: Language,
 }
 
@@ -47,9 +46,9 @@ impl Contents {
             phase: snapshot.captions.phase,
             silent: snapshot.captions.silent,
             pack_missing: snapshot.settings.translation
-                && snapshot.settings.native_language != NativeLanguage::English
+                && snapshot.settings.translates()
                 && snapshot.captions.translator == Some(TranslatorState::LanguagePackMissing),
-            english: snapshot.settings.native_language == NativeLanguage::English,
+            one_line: !snapshot.settings.translates(),
             language: snapshot.ui_language,
         }
     }
@@ -154,7 +153,7 @@ fn build_menu<R: Runtime>(
                 app,
                 TRANSLATION,
                 text(Key::MenuTranslation),
-                !contents.english,
+                !contents.one_line,
                 contents.translation,
                 None::<&str>,
             )?,
