@@ -58,6 +58,8 @@ public final class Captioner: @unchecked Sendable {
   private var timeline = AudioTimeline()
   private var openLines: Set<UInt64> = []
   private var doneLines: Set<UInt64> = []
+  /// Set when long lines are cut into pieces. The engine's line ids end here.
+  private var splitter: LineSplitter?
   private var silenceFed = 0.0
   private var sampleRate = 16_000
   private var timer: DispatchSourceTimer?
@@ -70,6 +72,7 @@ public final class Captioner: @unchecked Sendable {
   public static func load(
     model: CaptionModel,
     language: SpokenLanguage = .english,
+    cut: CaptionCut = .lines,
     idleSilence: Bool = true,
     cacheDirectory: URL? = nil,
     download: URLSessionConfiguration = .speechModelDownload,
@@ -99,19 +102,22 @@ public final class Captioner: @unchecked Sendable {
       throw SpeechModelProblem(error)
     }
     return try Captioner(
-      transcriber: transcriber, language: language, idleSilence: idleSilence, onError: onError,
-      onEvent: onEvent)
+      transcriber: transcriber, language: language, cut: cut, idleSilence: idleSilence,
+      onError: onError, onEvent: onEvent)
   }
 
   private init(
     transcriber: Transcriber,
     language: SpokenLanguage,
+    cut: CaptionCut,
     idleSilence: Bool,
     onError: @escaping @Sendable (String) -> Void,
     onEvent: @escaping @Sendable (CaptionEvent) -> Void
   ) throws {
     self.transcriber = transcriber
     self.language = language
+    // The break rules are English ones, so another language keeps the engine's lines.
+    splitter = cut == .pieces && language == .english ? LineSplitter() : nil
     self.idleSilence = idleSilence
     self.onError = onError
     self.onEvent = onEvent
@@ -206,9 +212,9 @@ public final class Captioner: @unchecked Sendable {
     guard let origin = timeline.origin, let start = timeline.startTime(at: from),
       let end = timeline.endTime(at: to)
     else { return }
-    onEvent(
-      CaptionEvent(
-        line: line.lineId, text: text, isFinal: final,
-        start: start - origin, end: end - origin, lag: HostClock.now() - end))
+    let said = CaptionEvent(
+      line: line.lineId, text: text, isFinal: final,
+      start: start - origin, end: end - origin, lag: HostClock.now() - end)
+    for event in splitter?.split(said) ?? [said] { onEvent(event) }
   }
 }

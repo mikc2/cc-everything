@@ -5,7 +5,7 @@
 
 use crate::captions::{Captions, Message};
 use crate::i18n::{Key, Text};
-use crate::settings::{NativeLanguage, SpeechModel, SpokenLanguage};
+use crate::settings::{CaptionStyle, NativeLanguage, SpeechModel, SpokenLanguage};
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Stdio};
@@ -102,6 +102,7 @@ pub struct Wanted {
     pub model: SpeechModel,
     pub language: SpokenLanguage,
     pub translate_to: NativeLanguage,
+    pub style: CaptionStyle,
 }
 
 impl From<SpeechModel> for Wanted {
@@ -110,6 +111,7 @@ impl From<SpeechModel> for Wanted {
             model,
             language: SpokenLanguage::default(),
             translate_to: NativeLanguage::default(),
+            style: CaptionStyle::default(),
         }
     }
 }

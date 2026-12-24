@@ -75,10 +75,16 @@ export function captionsReducer(state: CaptionState, event: CaptionEvent): Capti
   }
 }
 
-/** The `held` lines to draw now. */
-export function captionView(state: CaptionState, held: number): CaptionView {
+/**
+ * The `held` lines to draw now. With `growingExtra`, a line still being said is
+ * shown in the live view on top of them, rather than take one of their places.
+ */
+export function captionView(state: CaptionState, held: number, growingExtra = false): CaptionView {
   const { lines, position } = state;
-  if (position.kind === "live") return { kind: "live", lines: lines.slice(Math.max(0, lines.length - held)) };
+  if (position.kind === "live") {
+    const shown = growingExtra && lines.at(-1)?.final === false ? held + 1 : held;
+    return { kind: "live", lines: lines.slice(Math.max(0, lines.length - shown)) };
+  }
 
   // Fewer than `held` lines show near the start of history, rather than let newer ones in.
   const bottom = indexOfLine(lines, position.anchorId);

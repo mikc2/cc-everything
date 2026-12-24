@@ -16,10 +16,18 @@ export interface TextStripProps {
   returnHint: string;
   /** Whether each finished line says how far behind the sound it was. */
   showLag: boolean;
+  /**
+   * For lines cut into short pieces. In the live view, finished lines older than
+   * the newest show their translation alone, and the line still being said has no
+   * placeholder under it.
+   */
+  shortPieces?: boolean;
 }
 
 /** The held caption lines, each with its translation, and the scroll-back header. */
-export function TextStrip({ view, showTranslation, awaitTranslation, textSize, textAlign, scrolledBackHeading, returnHint, showLag }: TextStripProps): ReactNode {
+export function TextStrip({ view, showTranslation, awaitTranslation, textSize, textAlign, scrolledBackHeading, returnHint, showLag, shortPieces = false }: TextStripProps): ReactNode {
+  const compact = shortPieces && view.kind === "live";
+  const newestFinished = view.lines.map((line) => line.final).lastIndexOf(true);
   return (
     <div style={column(12)}>
       {view.kind === "scrolledBack" && (
@@ -28,18 +36,23 @@ export function TextStrip({ view, showTranslation, awaitTranslation, textSize, t
           <span style={{ color: "#c4c4ca" }}>{returnHint}</span>
         </div>
       )}
-      {view.lines.map((line, index) => (
-        <Row
-          key={line.id}
-          line={line}
-          // In the live view everything above the newest line is dimmed.
-          dim={view.kind === "live" && index < view.lines.length - 1}
-          translation={showTranslation ? (line.translation ?? (awaitTranslation ? "…" : "")) : ""}
-          textSize={textSize}
-          textAlign={textAlign}
-          note={showLag && line.final && line.lag !== undefined ? `lag ${line.lag.toFixed(1)} s` : undefined}
-        />
-      ))}
+      {view.lines.map((line, index) => {
+        const awaited = awaitTranslation && !(shortPieces && !line.final);
+        return (
+          <Row
+            key={line.id}
+            line={line}
+            // In the live view everything above the newest line is dimmed.
+            dim={view.kind === "live" && index < view.lines.length - 1}
+            // What was heard is only left out when there is a translation to stand for it.
+            translationAlone={compact && index < newestFinished && showTranslation && !!line.translation}
+            translation={showTranslation ? (line.translation ?? (awaited ? "…" : "")) : ""}
+            textSize={textSize}
+            textAlign={textAlign}
+            note={showLag && line.final && line.lag !== undefined ? `lag ${line.lag.toFixed(1)} s` : undefined}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -47,6 +60,7 @@ export function TextStrip({ view, showTranslation, awaitTranslation, textSize, t
 interface RowProps {
   line: CaptionLine;
   dim: boolean;
+  translationAlone: boolean;
   /** Empty for none. */
   translation: string;
   textSize: number;
@@ -54,12 +68,14 @@ interface RowProps {
   note: string | undefined;
 }
 
-function Row({ line, dim, translation, textSize, textAlign, note }: RowProps): ReactNode {
+function Row({ line, dim, translationAlone, translation, textSize, textAlign, note }: RowProps): ReactNode {
   return (
     <div style={{ ...column(2), textAlign }}>
-      <div lang={line.lang} style={{ fontSize: textSize, lineHeight: 1.3, color: dim ? "#d0d0d4" : "#ffffff" }}>
-        {line.text}
-      </div>
+      {!translationAlone && (
+        <div lang={line.lang} style={{ fontSize: textSize, lineHeight: 1.3, color: dim ? "#d0d0d4" : "#ffffff" }}>
+          {line.text}
+        </div>
+      )}
       {translation !== "" && (
         <div lang={line.translationLang} style={{ fontSize: textSize - 1, lineHeight: 1.35, color: dim ? "#d9c88a" : "#ffe08a" }}>
           {translation}

@@ -2,10 +2,13 @@ import { captionsReducer, captionView, emptyCaptions, TextStrip } from "@cc-ever
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { setStripHeight, useCaptionLines, useSnapshot, useStripCommands } from "../host/client.ts";
-import { type HostLine, translates } from "../host/snapshot.ts";
+import { cutsIntoPieces, type HostLine, translates } from "../host/snapshot.ts";
 import { shortcutLabel } from "../shortcuts.ts";
 import { commandEvent, lineEvents, offScreenEvents } from "./events.ts";
 import { statusNotes } from "./notes.ts";
+
+/** How many finished short pieces are held, whatever "Lines on screen" says. */
+const PIECES_HELD = 4;
 
 export default function StripApp() {
   const snapshot = useSnapshot();
@@ -19,7 +22,8 @@ export default function StripApp() {
     offScreenEvents({ running, stripVisible }).forEach((event) => dispatch(event));
   }, [running, stripVisible]);
 
-  const held = snapshot?.settings.linesHeld ?? 3;
+  const pieces = snapshot !== null && cutsIntoPieces(snapshot.settings);
+  const held = pieces ? PIECES_HELD : (snapshot?.settings.linesHeld ?? 3);
   const heldNow = useRef(held);
   heldNow.current = held;
   useStripCommands(
@@ -44,7 +48,8 @@ export default function StripApp() {
   return (
     <div ref={setStrip} className="strip" aria-live="polite" style={{ background: `rgba(18, 18, 20, ${settings.background / 100})` }}>
       <TextStrip
-        view={captionView(captions, held)}
+        view={captionView(captions, held, pieces)}
+        shortPieces={pieces}
         showTranslation={settings.translation}
         awaitTranslation={
           translates(settings) && status.translator !== "languagePackMissing" && status.translator !== "unavailable"

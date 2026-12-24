@@ -73,3 +73,37 @@ test("the first line is marked with the language it was heard in, and older line
   ];
   expect(draw({ kind: "live", lines }).match(/lang="[^"]+"/g)).toEqual(['lang="en"', 'lang="zh-Hant"', 'lang="ja"']);
 });
+
+test("short pieces keep what was heard on the newest finished line only", () => {
+  const older = { ...line, translation: "九點見。" };
+  const lines = [older, { ...older, id: "2", text: "Bring the map." }, { id: "3", text: "and then", translation: null, final: false }];
+  const pieces = (view: CaptionView, showTranslation = true) =>
+    renderToStaticMarkup(
+      <TextStrip
+        view={view}
+        showTranslation={showTranslation}
+        awaitTranslation
+        textSize={23}
+        textAlign="left"
+        scrolledBackHeading={() => ""}
+        returnHint=""
+        showLag={false}
+        shortPieces
+      />,
+    );
+
+  const live = pieces({ kind: "live", lines });
+  expect(live).not.toContain("Meet me at nine.");
+  expect(live).toContain("Bring the map.");
+  expect(live).toContain("and then");
+  // Nothing is promised under the line still being said.
+  expect(live).not.toContain("…");
+
+  // With no translation to stand for it, what was heard stays.
+  expect(pieces({ kind: "live", lines }, false)).toContain("Meet me at nine.");
+  for (const translation of [null, ""]) {
+    expect(pieces({ kind: "live", lines: [{ ...older, translation }, ...lines.slice(1)] })).toContain("Meet me at nine.");
+  }
+  // Scrolled back, both languages show.
+  expect(pieces({ kind: "scrolledBack", lines: lines.slice(0, 2), linesBack: 1, newBelow: 1 })).toContain("Meet me at nine.");
+});

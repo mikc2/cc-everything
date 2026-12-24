@@ -33,6 +33,26 @@ pub enum TextAlign {
     Right,
 }
 
+/// Whether captions are the engine's own lines, or short pieces with the language
+/// heard kept on the newest one only. Pieces are on trial.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CaptionStyle {
+    #[default]
+    Lines,
+    Pieces,
+}
+
+impl CaptionStyle {
+    /// What the helper calls it.
+    pub fn code(self) -> &'static str {
+        match self {
+            CaptionStyle::Lines => "lines",
+            CaptionStyle::Pieces => "pieces",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SpeechModel {
@@ -126,6 +146,8 @@ pub struct Settings {
     pub text_size: u8,
     #[serde(deserialize_with = "or_default")]
     pub text_align: TextAlign,
+    #[serde(deserialize_with = "or_default")]
+    pub caption_style: CaptionStyle,
     pub position: Position,
     pub background: u8,
     pub click_through: bool,
@@ -147,6 +169,7 @@ impl Default for Settings {
             lines_held: 3,
             text_size: 23,
             text_align: TextAlign::Center,
+            caption_style: CaptionStyle::Lines,
             position: Position::Bottom,
             background: 55,
             click_through: true,
@@ -502,6 +525,18 @@ pub mod tests {
             let saved = format!(r#"{{"nativeLanguage":"{code}"}}"#);
             let settings = parse(saved.as_bytes()).unwrap();
             assert_eq!(settings.native_language.code(), code);
+        }
+    }
+
+    #[test]
+    fn an_older_file_and_an_unknown_caption_style_both_mean_the_engines_lines() {
+        let older = parse(br#"{"linesHeld":5}"#).unwrap();
+        assert_eq!(older.caption_style, CaptionStyle::Lines);
+        for unknown in [r#""words""#, "3", "null"] {
+            let saved = format!(r#"{{"linesHeld":5,"captionStyle":{unknown}}}"#);
+            let settings = parse(saved.as_bytes()).unwrap();
+            assert_eq!(settings.caption_style, CaptionStyle::Lines, "{unknown}");
+            assert_eq!(settings.lines_held, 5, "{unknown}");
         }
     }
 
