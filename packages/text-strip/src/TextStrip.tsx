@@ -8,7 +8,6 @@ export interface TextStripProps {
   awaitTranslation: boolean;
   /** Size of the first line in px; the translation is one px smaller. */
   textSize: number;
-  translationLang: string;
   /** The first line of the scrolled-back header, in the reader's language. */
   scrolledBackHeading: (counts: { linesBack: number; newBelow: number }) => string;
   /** How to get back, shown while scrolled back. Text only: clicks pass through the strip. */
@@ -18,7 +17,7 @@ export interface TextStripProps {
 }
 
 /** The held caption lines, each with its translation, and the scroll-back header. */
-export function TextStrip({ view, showTranslation, awaitTranslation, textSize, translationLang, scrolledBackHeading, returnHint, showLag }: TextStripProps): ReactNode {
+export function TextStrip({ view, showTranslation, awaitTranslation, textSize, scrolledBackHeading, returnHint, showLag }: TextStripProps): ReactNode {
   return (
     <div style={column(12)}>
       {view.kind === "scrolledBack" && (
@@ -35,7 +34,6 @@ export function TextStrip({ view, showTranslation, awaitTranslation, textSize, t
           dim={view.kind === "live" && index < view.lines.length - 1}
           translation={showTranslation ? (line.translation ?? (awaitTranslation ? "…" : "")) : ""}
           textSize={textSize}
-          translationLang={translationLang}
           note={showLag && line.final && line.lag !== undefined ? `lag ${line.lag.toFixed(1)} s` : undefined}
         />
       ))}
@@ -49,16 +47,15 @@ interface RowProps {
   /** Empty for none. */
   translation: string;
   textSize: number;
-  translationLang: string;
   note: string | undefined;
 }
 
-function Row({ line, dim, translation, textSize, translationLang, note }: RowProps): ReactNode {
+function Row({ line, dim, translation, textSize, note }: RowProps): ReactNode {
   return (
     <div style={column(2)}>
       <div style={{ fontSize: textSize, lineHeight: 1.3, color: dim ? "#d0d0d4" : "#ffffff" }}>{line.text}</div>
       {translation !== "" && (
-        <div lang={translationLang} style={{ fontSize: textSize - 1, lineHeight: 1.35, color: dim ? "#d9c88a" : "#ffe08a" }}>
+        <div lang={line.translationLang} style={{ fontSize: textSize - 1, lineHeight: 1.35, color: dim ? "#d9c88a" : "#ffe08a" }}>
           {translation}
         </div>
       )}

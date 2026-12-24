@@ -2,8 +2,9 @@
 //! is going. The other end of the protocol is `HelperMessage.swift`.
 
 use crate::i18n::{Key, Language, Text};
+use crate::settings::NativeLanguage;
 use serde::{Deserialize, Serialize};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 /// Lines kept for a strip that opens after they were said.
 pub const KEPT: usize = 100;
@@ -137,6 +138,8 @@ pub struct Line {
     pub text: String,
     /// None while still to come, empty if there will be none.
     pub translation: Option<String>,
+    /// The language `translation` is in: the one its run was started with.
+    pub translation_lang: NativeLanguage,
     #[serde(rename = "final")]
     pub is_final: bool,
     /// Seconds from hearing the end of the text to having it.
@@ -155,6 +158,8 @@ pub struct Update {
 pub struct Captions {
     /// Counts the helpers there have been.
     run: u64,
+    /// What each run translates into. A run still stopping may finish its lines.
+    targets: HashMap<u64, NativeLanguage>,
     /// Oldest first, each with the run that said it.
     lines: VecDeque<(u64, Line)>,
     status: Status,
@@ -180,6 +185,10 @@ impl Captions {
             ..Status::default()
         };
         self.run
+    }
+
+    pub fn translating_into(&mut self, run: u64, language: NativeLanguage) {
+        self.targets.insert(run, language);
     }
 
     /// Captions are not wanted. A helper still stopping can finish its lines,
@@ -277,6 +286,7 @@ impl Captions {
             id,
             text,
             translation: None,
+            translation_lang: self.targets.get(&run).copied().unwrap_or_default(),
             is_final,
             lag,
         };
@@ -405,6 +415,25 @@ mod tests {
         assert!(serde_json::from_str::<Message>(r#"{"event":"other"}"#).is_err());
     }
 
+    #[test]
+    fn a_line_keeps_the_language_its_own_run_translates_into() {
+        let mut captions = Captions::default();
+        let first = captions.begin();
+        captions.translating_into(first, NativeLanguage::Japanese);
+        captions.receive(first, caption("1", "Hi.", true));
+        let second = captions.begin();
+        captions.translating_into(second, NativeLanguage::Korean);
+        // The first helper is still stopping and finishes a line of its own.
+        captions.receive(first, caption("2", "Bye.", true));
+        captions.receive(second, caption("1", "Hello.", true));
+        let languages: Vec<_> = captions
+            .lines()
+            .iter()
+            .map(|line| line.translation_lang.code())
+            .collect();
+        assert_eq!(languages, ["ja", "ja", "ko"]);
+    }
+
     /// The names `snapshot.ts` reads.
     #[test]
     fn what_the_windows_are_sent() {
@@ -427,7 +456,8 @@ mod tests {
         assert_eq!(
             serde_json::to_value(&captions.lines()[0]).unwrap(),
             serde_json::json!({
-                "id": "1-1", "text": "Hi.", "translation": null, "final": true, "lag": 0.2
+                "id": "1-1", "text": "Hi.", "translation": null, "translationLang": "zh-Hant",
+                "final": true, "lag": 0.2
             })
         );
     }

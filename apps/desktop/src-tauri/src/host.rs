@@ -2,8 +2,9 @@
 //! windows and the tray only ever receive a `Snapshot`.
 
 use crate::captions::{Captions, StatusView};
+use crate::helper::Wanted;
 use crate::i18n::{AppLanguage, Language, Text};
-use crate::settings::{self, Position, Settings, SpeechModel, Store};
+use crate::settings::{self, NativeLanguage, Position, Settings, SpeechModel, Store};
 use crate::shortcuts::{Action, Registrar, Registration};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -21,6 +22,7 @@ pub enum Change {
     ClickThrough(bool),
     Shortcut { action: Action, accelerator: String },
     SpeechModel(SpeechModel),
+    NativeLanguage(NativeLanguage),
     ShowLag(bool),
     AppLanguage(AppLanguage),
 }
@@ -139,9 +141,12 @@ impl<R: Registrar> Host<R> {
         &mut self.captions
     }
 
-    /// The speech model to be captioning with now, if any.
-    pub fn wanted_model(&self) -> Option<SpeechModel> {
-        self.session.running.then_some(self.settings.speech_model)
+    /// What the helper is to be captioning with now, if at all.
+    pub fn wanted(&self) -> Option<Wanted> {
+        self.session.running.then_some(Wanted {
+            model: self.settings.speech_model,
+            translate_to: self.settings.native_language,
+        })
     }
 
     /// The strip is on screen only while captions run and it isn't hidden.
@@ -161,6 +166,7 @@ impl<R: Registrar> Host<R> {
             Change::Background(percent) => next.background = percent,
             Change::ClickThrough(on) => next.click_through = on,
             Change::SpeechModel(model) => next.speech_model = model,
+            Change::NativeLanguage(language) => next.native_language = language,
             Change::ShowLag(on) => next.show_lag = on,
             Change::AppLanguage(language) => next.app_language = language,
             Change::Shortcut {
@@ -400,14 +406,14 @@ mod tests {
     fn a_helper_is_wanted_only_while_captions_run() {
         let dir = TempDir::new();
         let mut host = start(&dir);
-        assert_eq!(host.wanted_model(), Some(SpeechModel::Medium));
+        assert_eq!(host.wanted(), Some(SpeechModel::Medium.into()));
         host.change(Change::SpeechModel(SpeechModel::Small));
-        assert_eq!(host.wanted_model(), Some(SpeechModel::Small));
+        assert_eq!(host.wanted(), Some(SpeechModel::Small.into()));
         // Hiding the strip keeps captioning, so scroll-back misses nothing.
         host.toggle_strip();
-        assert_eq!(host.wanted_model(), Some(SpeechModel::Small));
+        assert_eq!(host.wanted(), Some(SpeechModel::Small.into()));
         host.toggle_captions();
-        assert_eq!(host.wanted_model(), None);
+        assert_eq!(host.wanted(), None);
     }
 
     #[test]
@@ -458,6 +464,19 @@ mod tests {
         host.change(change(r#"{"kind":"appLanguage","value":"en"}"#));
         assert_eq!(host.snapshot().ui_language, Language::English);
         // Changing it says nothing to the helper.
-        assert_eq!(host.wanted_model(), Some(SpeechModel::Medium));
+        assert_eq!(host.wanted(), Some(SpeechModel::Medium.into()));
+    }
+
+    #[test]
+    fn a_new_native_language_is_a_new_run_of_the_helper() {
+        let dir = TempDir::new();
+        let mut host = start(&dir);
+        let before = host.wanted();
+        host.change(change(r#"{"kind":"nativeLanguage","value":"zh-Hans"}"#));
+        assert_ne!(host.wanted(), before);
+        assert_eq!(
+            host.wanted().map(|wanted| wanted.translate_to),
+            Some(NativeLanguage::SimplifiedChinese)
+        );
     }
 }

@@ -11,6 +11,8 @@ export interface CaptionLine {
   text: string;
   /** Null until the translator delivers it, which can be after the line is final. */
   translation: string | null;
+  /** The language tag of `translation`. Lines from before a change of language keep theirs. */
+  translationLang?: string;
   /** True once the text will not change again. */
   final: boolean;
   /** Seconds from hearing the end of the text to having it, if the source says. */
@@ -34,7 +36,7 @@ export type CaptionEvent =
   | { kind: "partial"; id: string; text: string; lag?: number }
   | { kind: "final"; id: string; text: string; lag?: number }
   /** Empty text means there will be no translation. */
-  | { kind: "translation"; id: string; text: string }
+  | { kind: "translation"; id: string; text: string; lang?: string }
   /** A line that turned out to have no words. */
   | { kind: "remove"; id: string }
   | { kind: "scrollBack"; held: number }
@@ -58,7 +60,7 @@ export function captionsReducer(state: CaptionState, event: CaptionEvent): Capti
     case "translation": {
       const index = state.lines.findIndex((line) => line.id === event.id);
       if (index < 0) return state;
-      return { ...state, lines: state.lines.map((line, i) => (i === index ? { ...line, translation: event.text } : line)) };
+      return { ...state, lines: state.lines.map((line, i) => (i === index ? { ...line, translation: event.text, translationLang: event.lang } : line)) };
     }
     case "scrollBack":
       return scrollBack(state, event.held);

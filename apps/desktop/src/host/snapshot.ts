@@ -11,6 +11,21 @@ export type Action = (typeof actions)[number];
 export const positions = ["bottom", "top"] as const;
 export const speechModels = ["tiny", "small", "medium"] as const;
 export const appLanguages = ["system", "en", "zh-Hant", "zh-Hans"] as const;
+export const nativeLanguages = ["zh-Hant", "zh-Hans", "en", "ja", "ko", "es", "fr", "de", "it", "pt"] as const;
+export type NativeLanguage = (typeof nativeLanguages)[number];
+/** Each language named in its own script, so it can be found from any of them. */
+export const ownNames: Record<NativeLanguage, string> = {
+  "zh-Hant": "繁體中文",
+  "zh-Hans": "简体中文",
+  en: "English",
+  ja: "日本語",
+  ko: "한국어",
+  es: "Español",
+  fr: "Français",
+  de: "Deutsch",
+  it: "Italiano",
+  pt: "Português",
+};
 export const phases = ["off", "loading", "downloading", "listening", "ended", "failed"] as const;
 export const translatorStates = ["ready", "languagePackMissing", "unavailable"] as const;
 
@@ -35,6 +50,7 @@ export interface Settings {
   speechModel: (typeof speechModels)[number];
   showLag: boolean;
   appLanguage: (typeof appLanguages)[number];
+  nativeLanguage: NativeLanguage;
 }
 
 export interface Snapshot {
@@ -80,6 +96,7 @@ export function parseSnapshot(input: unknown): Snapshot {
       speechModel: oneOf(speechModels, settings.speechModel, "speechModel"),
       showLag: flag(settings.showLag, "showLag"),
       appLanguage: oneOf(appLanguages, settings.appLanguage, "appLanguage"),
+      nativeLanguage: oneOf(nativeLanguages, settings.nativeLanguage, "nativeLanguage"),
     },
     session: {
       running: flag(session.running, "running"),
@@ -104,6 +121,8 @@ export interface HostLine {
   text: string;
   /** Null while still to come, empty if there will be none. */
   translation: string | null;
+  /** The language `translation` is in. */
+  translationLang: NativeLanguage;
   final: boolean;
   lag: number;
 }
@@ -114,6 +133,7 @@ export function parseLine(input: unknown): HostLine {
     id: text(line.id, "id"),
     text: text(line.text, "text"),
     translation: line.translation === null ? null : text(line.translation, "translation"),
+    translationLang: oneOf(nativeLanguages, line.translationLang, "translationLang"),
     final: flag(line.final, "final"),
     lag: number(line.lag, "lag"),
   };

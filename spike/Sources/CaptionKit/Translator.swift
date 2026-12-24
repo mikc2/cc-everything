@@ -1,8 +1,8 @@
 import Dispatch
 import Foundation
 
-/// An English caption line in, the same line in the reader's language out. Language tags, subprocesses and sessions
-/// stay inside the adapters.
+/// An English caption line in, the same line in the reader's language out. Language tags,
+/// subprocesses and sessions stay inside the adapters.
 public protocol Translator: Sendable {
   /// Callers translate one line at a time.
   func translate(_ english: String) async throws -> String

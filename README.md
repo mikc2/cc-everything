@@ -2,7 +2,7 @@
 
 Live captions in a strip at the bottom of the screen for anything playing on the computer, for people who can't keep up with fast speech.
 
-> Early stage: there is no packaged release yet. The app captions whatever the Mac is playing, calls included, and translates each finished line into Traditional Chinese. Sound and text stay on the Mac.
+> Early stage: there is no packaged release yet. The app captions whatever the Mac is playing, calls included, and translates each finished line into your language (Traditional Chinese unless you choose another). Sound and text stay on the Mac.
 
 ![The caption strip, showing three lines of English with Traditional Chinese under each](images/strip.png)
 
@@ -12,7 +12,7 @@ The strip keeps the last 3 lines on screen (you can choose 2 to 6), so you have 
 
 ![The strip scrolled back one line, with a count of new lines below and how to return to live](images/scroll-back.png)
 
-Settings cover the number of lines, text size, Chinese on or off, where the strip sits, how strong its background is, whether clicks pass through it, and the shortcuts.
+Settings cover the number of lines, text size, your language, translation on or off, where the strip sits, how strong its background is, whether clicks pass through it, and the shortcuts.
 
 <img src="images/settings.png" alt="The Settings window with Captions, Caption strip and Shortcuts sections" width="480">
 
@@ -24,7 +24,7 @@ Start or stop, show or hide, Settings and Quit are in the "CC" menu bar menu. Sh
 
 macOS asks for permission to record system audio the first time captions start. Without it the strip says it hears nothing.
 
-Chinese needs Apple's language pack: System Settings, General, Language & Region, Translation Languages, then download English and Chinese (Mandarin, Traditional). Captions work in English without it.
+Your language can be Traditional Chinese, Simplified Chinese, Japanese, Korean, Spanish, French, German, Italian, Portuguese, or English, which shows the captions alone. Translation needs Apple's language pack: System Settings, General, Language & Region, Translation Languages, then download English and your language (Chinese is listed as Chinese (Mandarin, Traditional) or (Mandarin, Simplified)). Captions work in English without it.
 
 ## Requirements
 

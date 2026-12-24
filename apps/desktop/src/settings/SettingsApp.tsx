@@ -1,14 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { changeSetting, openSystemSettings, useSnapshot } from "../host/client.ts";
-import { appLanguages, positions, speechModels } from "../host/snapshot.ts";
+import { appLanguages, nativeLanguages, ownNames, positions, speechModels } from "../host/snapshot.ts";
 import { statusNotes } from "../strip/notes.ts";
 import { CheckRow, Group, RadioGroup, RangeRow, SelectRow } from "./controls.tsx";
 import { ShortcutRows } from "./ShortcutRows.tsx";
 
 const lineCounts = ["2", "3", "4", "5", "6"].map((count) => ({ value: count, label: count }));
 const positionKeys = { bottom: "settings.positionBottom", top: "settings.positionTop" } as const;
-// Each language is named in its own script, so it can be found from any of them.
-const languageNames = { en: "English", "zh-Hant": "繁體中文", "zh-Hans": "简体中文" };
 // The developer section stays in English.
 const speechLabels = {
   tiny: { label: "Moonshine tiny", note: "fastest" },
@@ -22,7 +20,7 @@ export default function SettingsApp() {
   if (!snapshot) return null;
   const { settings, session } = snapshot;
   // Only what has a part of System Settings to go to.
-  const attention = statusNotes(snapshot.captions, settings.translation, 0, t).flatMap(({ pane, text }) =>
+  const attention = statusNotes(snapshot.captions, settings, 0, t).flatMap(({ pane, text }) =>
     pane ? [{ pane, text }] : [],
   );
 
@@ -51,17 +49,25 @@ export default function SettingsApp() {
           value={settings.appLanguage}
           options={appLanguages.map((value) => ({
             value,
-            label: value === "system" ? t("settings.systemLanguage") : languageNames[value],
+            label: value === "system" ? t("settings.systemLanguage") : ownNames[value],
           }))}
           onChange={(value) => changeSetting({ kind: "appLanguage", value })}
         />
-      </Group>
-      <Group title={t("settings.captions")}>
+        <SelectRow
+          label={t("settings.nativeLanguage")}
+          value={settings.nativeLanguage}
+          options={nativeLanguages.map((value) => ({ value, label: ownNames[value] }))}
+          onChange={(value) => changeSetting({ kind: "nativeLanguage", value })}
+        />
         <CheckRow
           label={t("settings.translation")}
           checked={settings.translation}
+          disabled={settings.nativeLanguage === "en"}
           onChange={(value) => changeSetting({ kind: "translation", value })}
         />
+        {settings.nativeLanguage === "en" && <p className="hint">{t("settings.oneLine")}</p>}
+      </Group>
+      <Group title={t("settings.captions")}>
         <SelectRow
           label={t("settings.linesHeld")}
           value={String(settings.linesHeld)}

@@ -42,6 +42,51 @@ impl SpeechModel {
     }
 }
 
+/// The reader's own language: what the second caption line is in. English, the
+/// language heard, means there is no second line.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NativeLanguage {
+    #[default]
+    #[serde(rename = "zh-Hant")]
+    TraditionalChinese,
+    #[serde(rename = "zh-Hans")]
+    SimplifiedChinese,
+    #[serde(rename = "en")]
+    English,
+    #[serde(rename = "ja")]
+    Japanese,
+    #[serde(rename = "ko")]
+    Korean,
+    #[serde(rename = "es")]
+    Spanish,
+    #[serde(rename = "fr")]
+    French,
+    #[serde(rename = "de")]
+    German,
+    #[serde(rename = "it")]
+    Italian,
+    #[serde(rename = "pt")]
+    Portuguese,
+}
+
+impl NativeLanguage {
+    /// What the helper calls it.
+    pub fn code(self) -> &'static str {
+        match self {
+            NativeLanguage::TraditionalChinese => "zh-Hant",
+            NativeLanguage::SimplifiedChinese => "zh-Hans",
+            NativeLanguage::English => "en",
+            NativeLanguage::Japanese => "ja",
+            NativeLanguage::Korean => "ko",
+            NativeLanguage::Spanish => "es",
+            NativeLanguage::French => "fr",
+            NativeLanguage::German => "de",
+            NativeLanguage::Italian => "it",
+            NativeLanguage::Portuguese => "pt",
+        }
+    }
+}
+
 /// A missing field takes its default, so an older file still loads.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -57,6 +102,8 @@ pub struct Settings {
     pub show_lag: bool,
     #[serde(deserialize_with = "or_default")]
     pub app_language: AppLanguage,
+    #[serde(deserialize_with = "or_default")]
+    pub native_language: NativeLanguage,
 }
 
 impl Default for Settings {
@@ -72,6 +119,7 @@ impl Default for Settings {
             speech_model: SpeechModel::Medium,
             show_lag: false,
             app_language: AppLanguage::System,
+            native_language: NativeLanguage::TraditionalChinese,
         }
     }
 }
@@ -388,6 +436,31 @@ pub mod tests {
         }
         let chosen = parse(br#"{"appLanguage":"zh-Hans"}"#).unwrap();
         assert_eq!(chosen.app_language, AppLanguage::SimplifiedChinese);
+    }
+
+    #[test]
+    fn a_native_language_it_does_not_know_means_traditional_chinese_and_nothing_else_is_lost() {
+        for unknown in [r#""xx""#, "3", "null"] {
+            let saved = format!(r#"{{"translation":false,"nativeLanguage":{unknown}}}"#);
+            let settings = parse(saved.as_bytes()).unwrap();
+            assert_eq!(
+                settings.native_language,
+                NativeLanguage::TraditionalChinese,
+                "{unknown}"
+            );
+            assert!(!settings.translation, "{unknown}");
+        }
+    }
+
+    #[test]
+    fn every_native_language_is_saved_as_the_code_the_helper_takes() {
+        for code in [
+            "zh-Hant", "zh-Hans", "en", "ja", "ko", "es", "fr", "de", "it", "pt",
+        ] {
+            let saved = format!(r#"{{"nativeLanguage":"{code}"}}"#);
+            let settings = parse(saved.as_bytes()).unwrap();
+            assert_eq!(settings.native_language.code(), code);
+        }
     }
 
     #[test]
