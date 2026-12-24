@@ -8,12 +8,15 @@ public struct HelperOptions: Sendable, Equatable {
 
   public var input: Input
   public var model: CaptionModel
-  /// Nil when the reader's language is English, so there is nothing to translate.
+  /// The language heard.
+  public var language: SpokenLanguage
+  /// Nil when the reader's language is the one heard, so there is nothing to translate.
   public var translateTo: TranslationTarget?
 
   public static let usage =
     "usage: cc-helper (--system-audio | --file x.wav) [--model tiny|small|medium] "
-    + "[--translate-to en|\(TranslationTarget.allCases.map(\.rawValue).joined(separator: "|"))]"
+    + "[--language \(SpokenLanguage.allCases.map(\.rawValue).joined(separator: "|"))] "
+    + "[--translate-to \(TranslationTarget.allCases.map(\.rawValue).joined(separator: "|"))]"
 
   public struct Problem: Error, Equatable, CustomStringConvertible {
     public let description: String
@@ -22,13 +25,14 @@ public struct HelperOptions: Sendable, Equatable {
   public init(_ arguments: [String]) throws {
     var inputs: [Input] = []
     var model = CaptionModel.medium
-    var translateTo: TranslationTarget? = .traditionalChinese
+    var language = SpokenLanguage.english
+    var translateTo = TranslationTarget.traditionalChinese
     var rest = arguments[...]
     while let flag = rest.popFirst() {
       switch flag {
       case "--system-audio":
         inputs.append(.systemAudio)
-      case "--file", "--model", "--translate-to":
+      case "--file", "--model", "--language", "--translate-to":
         guard let value = rest.popFirst() else {
           throw Problem(description: "\(flag) needs a value")
         }
@@ -40,11 +44,16 @@ public struct HelperOptions: Sendable, Equatable {
             throw Problem(description: "unknown model \(value)")
           }
           model = chosen
+        case "--language":
+          guard let chosen = SpokenLanguage(rawValue: value) else {
+            throw Problem(description: "unknown spoken language \(value)")
+          }
+          language = chosen
         default:
-          translateTo = TranslationTarget(rawValue: value)
-          guard translateTo != nil || value == "en" else {
+          guard let chosen = TranslationTarget(rawValue: value) else {
             throw Problem(description: "unknown language \(value)")
           }
+          translateTo = chosen
         }
       default:
         throw Problem(description: "unknown argument \(flag)")
@@ -55,6 +64,8 @@ public struct HelperOptions: Sendable, Equatable {
     }
     input = inputs[0]
     self.model = model
-    self.translateTo = translateTo
+    self.language = language
+    // Settled here, so that the order of the flags does not matter.
+    self.translateTo = translateTo.rawValue == language.rawValue ? nil : translateTo
   }
 }

@@ -143,16 +143,17 @@ enum Helper {
     writer.send(.status(.loading))
     let translator = options.translateTo.map { target in
       LineTranslator(
-        load: { try await AppleTranslator.load(to: target) },
+        load: { try await AppleTranslator.load(from: options.language, to: target) },
         onState: { writer.send(.translator($0)) },
         onTranslation: { writer.send(.translation(line: $0, text: $1)) })
     }
-    // Not waited for: English must not be held up by the translator.
+    // Not waited for: captions must not be held up by the translator.
     Task { await translator?.start() }
 
     let downloading = Once()
     let captioner = try await Captioner.load(
       model: options.model,
+      language: options.language,
       onDownload: { _ in downloading.run { writer.send(.status(.downloading)) } },
       onError: {
         note("transcription error: \($0)")

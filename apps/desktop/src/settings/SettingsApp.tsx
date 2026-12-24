@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { changeSetting, openSystemSettings, useSnapshot } from "../host/client.ts";
-import { appLanguages, nativeLanguages, ownNames, positions, speechModels } from "../host/snapshot.ts";
+import { appLanguages, nativeLanguages, ownNames, positions, speechModels, spokenLanguages, translates } from "../host/snapshot.ts";
 import { statusNotes } from "../strip/notes.ts";
 import { CheckRow, Group, RadioGroup, RangeRow, SelectRow } from "./controls.tsx";
 import { ShortcutRows } from "./ShortcutRows.tsx";
@@ -53,6 +53,14 @@ export default function SettingsApp() {
           }))}
           onChange={(value) => changeSetting({ kind: "appLanguage", value })}
         />
+        {/* Japanese is on trial, so the spoken language can only be changed in developer mode. */}
+        <SelectRow
+          label={t("settings.spokenLanguage")}
+          value={settings.spokenLanguage}
+          options={spokenLanguages.map((value) => ({ value, label: ownNames[value] }))}
+          disabled={!session.developerOpen}
+          onChange={(value) => changeSetting({ kind: "spokenLanguage", value })}
+        />
         <SelectRow
           label={t("settings.nativeLanguage")}
           value={settings.nativeLanguage}
@@ -62,10 +70,10 @@ export default function SettingsApp() {
         <CheckRow
           label={t("settings.translation")}
           checked={settings.translation}
-          disabled={settings.nativeLanguage === "en"}
+          disabled={!translates(settings)}
           onChange={(value) => changeSetting({ kind: "translation", value })}
         />
-        {settings.nativeLanguage === "en" && <p className="hint">{t("settings.oneLine")}</p>}
+        {!translates(settings) && <p className="hint">{t("settings.oneLine", { spoken: t(`pack.${settings.spokenLanguage}`) })}</p>}
       </Group>
       <Group title={t("settings.captions")}>
         <SelectRow
@@ -118,7 +126,7 @@ export default function SettingsApp() {
               onChange={(value) => changeSetting({ kind: "showLag", value })}
             />
           </Group>
-          <p className="footnote">Changing the speech model restarts captions. A model not used before is downloaded first.</p>
+          <p className="footnote">Changing the speech model restarts captions. A model not used before is downloaded first. Japanese has no medium model, so medium uses the small one.</p>
         </>
       )}
     </main>

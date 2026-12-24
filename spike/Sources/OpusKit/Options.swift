@@ -3,6 +3,7 @@ import CaptionKit
 public struct Options: Sendable, Equatable {
   public var file: String?
   public var model: CaptionModel = .medium
+  public var language: SpokenLanguage = .english
   public var seconds: Double?
   /// Translate final lines with this one.
   public var translate: TranslatorKind?
@@ -17,7 +18,7 @@ public struct Options: Sendable, Equatable {
 
   public static let usage =
     """
-    usage: captions [--file x.wav] [--model tiny|small|medium] [--seconds N] [--translate apple|opus [--to zh-Hant|zh-Hans|ja|ko|es|fr|de|it|pt]]
+    usage: captions [--file x.wav] [--language en|ja] [--model tiny|small|medium] [--seconds N] [--translate apple|opus [--to zh-Hant|zh-Hans|en|ja|ko|es|fr|de|it|pt]]
            captions --compare transcript.txt
     """
 
@@ -27,8 +28,10 @@ public struct Options: Sendable, Equatable {
     }
     var rest = arguments[...]
     while let flag = rest.popFirst() {
-      guard ["--file", "--model", "--seconds", "--translate", "--to", "--compare"].contains(flag)
-      else {
+      let flags = [
+        "--file", "--language", "--model", "--seconds", "--translate", "--to", "--compare",
+      ]
+      guard flags.contains(flag) else {
         throw Problem(description: "unknown argument \(flag)")
       }
       guard let value = rest.popFirst() else {
@@ -49,6 +52,11 @@ public struct Options: Sendable, Equatable {
           throw Problem(description: "unknown language \(value)")
         }
         target = chosen
+      case "--language":
+        guard let chosen = SpokenLanguage(rawValue: value) else {
+          throw Problem(description: "unknown spoken language \(value)")
+        }
+        language = chosen
       case "--model":
         guard let chosen = CaptionModel(rawValue: value) else {
           throw Problem(description: "unknown model \(value)")
@@ -63,6 +71,9 @@ public struct Options: Sendable, Equatable {
     }
     if arguments.contains("--to"), translate == nil {
       throw Problem(description: "--to needs --translate")
+    }
+    if translate != nil, target.rawValue == language.rawValue {
+      throw Problem(description: "there is nothing to translate from \(language.name) into itself")
     }
   }
 }

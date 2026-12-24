@@ -11,6 +11,9 @@ export type Action = (typeof actions)[number];
 export const positions = ["bottom", "top"] as const;
 export const speechModels = ["tiny", "small", "medium"] as const;
 export const appLanguages = ["system", "en", "zh-Hant", "zh-Hans"] as const;
+/** The languages that can be heard, chosen by hand. */
+export const spokenLanguages = ["en", "ja"] as const;
+export type SpokenLanguage = (typeof spokenLanguages)[number];
 export const nativeLanguages = ["zh-Hant", "zh-Hans", "en", "ja", "ko", "es", "fr", "de", "it", "pt"] as const;
 export type NativeLanguage = (typeof nativeLanguages)[number];
 /** Each language named in its own script, so it can be found from any of them. */
@@ -51,6 +54,12 @@ export interface Settings {
   showLag: boolean;
   appLanguage: (typeof appLanguages)[number];
   nativeLanguage: NativeLanguage;
+  spokenLanguage: SpokenLanguage;
+}
+
+/** Whether captions need a second line: not when what is heard is already in the reader's language. */
+export function translates({ nativeLanguage, spokenLanguage }: Pick<Settings, "nativeLanguage" | "spokenLanguage">): boolean {
+  return nativeLanguage !== spokenLanguage;
 }
 
 export interface Snapshot {
@@ -97,6 +106,7 @@ export function parseSnapshot(input: unknown): Snapshot {
       showLag: flag(settings.showLag, "showLag"),
       appLanguage: oneOf(appLanguages, settings.appLanguage, "appLanguage"),
       nativeLanguage: oneOf(nativeLanguages, settings.nativeLanguage, "nativeLanguage"),
+      spokenLanguage: oneOf(spokenLanguages, settings.spokenLanguage, "spokenLanguage"),
     },
     session: {
       running: flag(session.running, "running"),
@@ -119,6 +129,8 @@ export function parseSnapshot(input: unknown): Snapshot {
 export interface HostLine {
   id: string;
   text: string;
+  /** The language `text` is in. */
+  lang: SpokenLanguage;
   /** Null while still to come, empty if there will be none. */
   translation: string | null;
   /** The language `translation` is in. */
@@ -132,6 +144,7 @@ export function parseLine(input: unknown): HostLine {
   return {
     id: text(line.id, "id"),
     text: text(line.text, "text"),
+    lang: oneOf(spokenLanguages, line.lang, "lang"),
     translation: line.translation === null ? null : text(line.translation, "translation"),
     translationLang: oneOf(nativeLanguages, line.translationLang, "translationLang"),
     final: flag(line.final, "final"),

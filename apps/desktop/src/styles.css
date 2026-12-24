@@ -49,7 +49,7 @@ html.strip-window,
   font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 
-.row:has(input:disabled) {
+.row:has(input:disabled, select:disabled) {
   color: var(--disabled);
 }
 
