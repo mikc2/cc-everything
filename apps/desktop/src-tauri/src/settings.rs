@@ -23,6 +23,16 @@ pub enum Position {
     Top,
 }
 
+/// How the caption lines sit across the strip.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TextAlign {
+    #[default]
+    Left,
+    Center,
+    Right,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SpeechModel {
@@ -94,6 +104,8 @@ pub struct Settings {
     pub translation: bool,
     pub lines_held: u8,
     pub text_size: u8,
+    #[serde(deserialize_with = "or_default")]
+    pub text_align: TextAlign,
     pub position: Position,
     pub background: u8,
     pub click_through: bool,
@@ -112,6 +124,7 @@ impl Default for Settings {
             translation: true,
             lines_held: 3,
             text_size: 23,
+            text_align: TextAlign::Left,
             position: Position::Bottom,
             background: 55,
             click_through: true,
@@ -460,6 +473,27 @@ pub mod tests {
             let saved = format!(r#"{{"nativeLanguage":"{code}"}}"#);
             let settings = parse(saved.as_bytes()).unwrap();
             assert_eq!(settings.native_language.code(), code);
+        }
+    }
+
+    #[test]
+    fn an_older_file_and_an_unknown_alignment_both_mean_left() {
+        let older = parse(br#"{"linesHeld":5}"#).unwrap();
+        assert_eq!(older.text_align, TextAlign::Left);
+        assert_eq!(older.lines_held, 5);
+        for unknown in [r#""justify""#, "3", "null"] {
+            let saved = format!(r#"{{"linesHeld":5,"textAlign":{unknown}}}"#);
+            let settings = parse(saved.as_bytes()).unwrap();
+            assert_eq!(settings.text_align, TextAlign::Left, "{unknown}");
+            assert_eq!(settings.lines_held, 5, "{unknown}");
+        }
+        for (name, expected) in [
+            ("left", TextAlign::Left),
+            ("center", TextAlign::Center),
+            ("right", TextAlign::Right),
+        ] {
+            let saved = format!(r#"{{"textAlign":"{name}"}}"#);
+            assert_eq!(parse(saved.as_bytes()).unwrap().text_align, expected);
         }
     }
 

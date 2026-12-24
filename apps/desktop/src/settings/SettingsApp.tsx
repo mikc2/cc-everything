@@ -1,12 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { changeSetting, openSystemSettings, useSnapshot } from "../host/client.ts";
-import { appLanguages, nativeLanguages, ownNames, positions, speechModels } from "../host/snapshot.ts";
+import { appLanguages, nativeLanguages, ownNames, positions, speechModels, textAligns } from "../host/snapshot.ts";
 import { statusNotes } from "../strip/notes.ts";
 import { CheckRow, Group, RadioGroup, RangeRow, SelectRow } from "./controls.tsx";
 import { ShortcutRows } from "./ShortcutRows.tsx";
 
 const lineCounts = ["2", "3", "4", "5", "6"].map((count) => ({ value: count, label: count }));
 const positionKeys = { bottom: "settings.positionBottom", top: "settings.positionTop" } as const;
+const textAlignKeys = { left: "settings.alignLeft", center: "settings.alignCenter", right: "settings.alignRight" } as const;
 // The developer section stays in English.
 const speechLabels = {
   tiny: { label: "Moonshine tiny", note: "fastest" },
@@ -80,6 +81,12 @@ export default function SettingsApp() {
           min={16}
           max={30}
           onChange={(value) => changeSetting({ kind: "textSize", value })}
+        />
+        <SelectRow
+          label={t("settings.textAlign")}
+          value={settings.textAlign}
+          options={textAligns.map((value) => ({ value, label: t(textAlignKeys[value]) }))}
+          onChange={(value) => changeSetting({ kind: "textAlign", value })}
         />
       </Group>
       <Group title={t("settings.strip")}>

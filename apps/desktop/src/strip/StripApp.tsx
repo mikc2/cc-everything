@@ -50,6 +50,7 @@ export default function StripApp() {
           settings.nativeLanguage !== "en" && status.translator !== "languagePackMissing" && status.translator !== "unavailable"
         }
         textSize={settings.textSize}
+        textAlign={settings.textAlign}
         scrolledBackHeading={({ linesBack, newBelow }) => t("strip.scrolledBack", { count: linesBack, newBelow })}
         returnHint={t("strip.returnHint", { keys: shortcutLabel(settings.shortcuts.returnLive, platform, "words", t) })}
         showLag={settings.showLag}

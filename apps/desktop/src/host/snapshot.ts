@@ -9,6 +9,7 @@ export const actions = ["toggleCaptions", "toggleStrip", "scrollBack", "returnLi
 export type Action = (typeof actions)[number];
 
 export const positions = ["bottom", "top"] as const;
+export const textAligns = ["left", "center", "right"] as const;
 export const speechModels = ["tiny", "small", "medium"] as const;
 export const appLanguages = ["system", "en", "zh-Hant", "zh-Hans"] as const;
 export const nativeLanguages = ["zh-Hant", "zh-Hans", "en", "ja", "ko", "es", "fr", "de", "it", "pt"] as const;
@@ -43,6 +44,7 @@ export interface Settings {
   translation: boolean;
   linesHeld: number;
   textSize: number;
+  textAlign: (typeof textAligns)[number];
   position: (typeof positions)[number];
   background: number;
   clickThrough: boolean;
@@ -84,6 +86,7 @@ export function parseSnapshot(input: unknown): Snapshot {
       translation: flag(settings.translation, "translation"),
       linesHeld: number(settings.linesHeld, "linesHeld"),
       textSize: number(settings.textSize, "textSize"),
+      textAlign: oneOf(textAligns, settings.textAlign, "textAlign"),
       position: oneOf(positions, settings.position, "position"),
       background: number(settings.background, "background"),
       clickThrough: flag(settings.clickThrough, "clickThrough"),

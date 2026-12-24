@@ -12,7 +12,7 @@ The strip keeps the last 3 lines on screen (you can choose 2 to 6), so you have 
 
 ![The strip scrolled back one line, with a count of new lines below and how to return to live](images/scroll-back.png)
 
-Settings cover the number of lines, text size, your language, translation on or off, where the strip sits, how strong its background is, whether clicks pass through it, and the shortcuts.
+Settings cover the number of lines, text size, caption alignment (left, center or right), your language, translation on or off, where the strip sits, how strong its background is, whether clicks pass through it, and the shortcuts.
 
 <img src="images/settings.png" alt="The Settings window with Captions, Caption strip and Shortcuts sections" width="480">
 
