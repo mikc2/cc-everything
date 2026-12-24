@@ -524,9 +524,9 @@ mod tests {
         let dir = TempDir::new();
         let mut host = start(&dir);
         let before = host.wanted();
-        host.change(change(r#"{"kind":"textAlign","value":"center"}"#));
+        host.change(change(r#"{"kind":"textAlign","value":"right"}"#));
         assert_eq!(host.wanted(), before);
-        assert_eq!(start(&dir).settings().text_align, TextAlign::Center);
+        assert_eq!(start(&dir).settings().text_align, TextAlign::Right);
     }
 
     #[test]
