@@ -176,7 +176,9 @@ enum Captions {
     if let kind = options.translate {
       note("loading the \(kind.rawValue) translator")
       let started = HostClock.now()
-      do { translator = try await kind.load(to: options.target) } catch {
+      do {
+        translator = try await kind.load(from: options.language, to: options.target)
+      } catch {
         throw TranslationProblem.unavailable("translator \(kind.rawValue): \(error)")
       }
       note(String(format: "translator loaded in %.2fs", HostClock.now() - started))
@@ -185,13 +187,16 @@ enum Captions {
       }
     }
     defer { translator?.close() }
-    note("loading the \(options.model.rawValue) model (downloaded on first use)")
+    note(
+      "loading the \(options.model.rawValue) \(options.language.rawValue) model "
+        + "(downloaded on first use)")
     let box = ReportBox()
     let translations = translator.map { translator in
       TranslationQueue(translator) { box.report?.show($0) }
     }
     let captioner = try await Captioner.load(
       model: options.model,
+      language: options.language,
       onDownload: { box.downloading($0) },
       onError: { note("transcription error: \($0)") },
       onEvent: {

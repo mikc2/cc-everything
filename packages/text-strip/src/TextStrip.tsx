@@ -53,7 +53,9 @@ interface RowProps {
 function Row({ line, dim, translation, textSize, note }: RowProps): ReactNode {
   return (
     <div style={column(2)}>
-      <div style={{ fontSize: textSize, lineHeight: 1.3, color: dim ? "#d0d0d4" : "#ffffff" }}>{line.text}</div>
+      <div lang={line.lang} style={{ fontSize: textSize, lineHeight: 1.3, color: dim ? "#d0d0d4" : "#ffffff" }}>
+        {line.text}
+      </div>
       {translation !== "" && (
         <div lang={line.translationLang} style={{ fontSize: textSize - 1, lineHeight: 1.35, color: dim ? "#d9c88a" : "#ffe08a" }}>
           {translation}

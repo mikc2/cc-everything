@@ -42,8 +42,28 @@ impl SpeechModel {
     }
 }
 
-/// The reader's own language: what the second caption line is in. English, the
-/// language heard, means there is no second line.
+/// The language heard, chosen by hand: what the captions are in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SpokenLanguage {
+    #[default]
+    #[serde(rename = "en")]
+    English,
+    #[serde(rename = "ja")]
+    Japanese,
+}
+
+impl SpokenLanguage {
+    /// What the helper calls it.
+    pub fn code(self) -> &'static str {
+        match self {
+            SpokenLanguage::English => "en",
+            SpokenLanguage::Japanese => "ja",
+        }
+    }
+}
+
+/// The reader's own language: what the second caption line is in. When it is the
+/// language heard, there is no second line.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NativeLanguage {
     #[default]
@@ -104,6 +124,8 @@ pub struct Settings {
     pub app_language: AppLanguage,
     #[serde(deserialize_with = "or_default")]
     pub native_language: NativeLanguage,
+    #[serde(deserialize_with = "or_default")]
+    pub spoken_language: SpokenLanguage,
 }
 
 impl Default for Settings {
@@ -120,11 +142,18 @@ impl Default for Settings {
             show_lag: false,
             app_language: AppLanguage::System,
             native_language: NativeLanguage::TraditionalChinese,
+            spoken_language: SpokenLanguage::English,
         }
     }
 }
 
 impl Settings {
+    /// Whether captions need a second line: not when what is heard is already
+    /// in the reader's language.
+    pub fn translates(&self) -> bool {
+        self.native_language.code() != self.spoken_language.code()
+    }
+
     pub fn validate(&self) -> Result<(), Text> {
         check(Key::LinesHeld, self.lines_held, LINES_HELD)?;
         check(Key::TextSize, self.text_size, TEXT_SIZE)?;
@@ -460,6 +489,46 @@ pub mod tests {
             let saved = format!(r#"{{"nativeLanguage":"{code}"}}"#);
             let settings = parse(saved.as_bytes()).unwrap();
             assert_eq!(settings.native_language.code(), code);
+        }
+    }
+
+    #[test]
+    fn a_file_from_before_the_spoken_language_hears_english_and_keeps_the_rest() {
+        let saved = br#"{"linesHeld":5,"translation":false,"nativeLanguage":"ja"}"#;
+        let settings = parse(saved).unwrap();
+        assert_eq!(settings.spoken_language, SpokenLanguage::English);
+        assert_eq!(settings.native_language, NativeLanguage::Japanese);
+        assert_eq!((settings.lines_held, settings.translation), (5, false));
+    }
+
+    #[test]
+    fn a_spoken_language_it_does_not_know_means_english_and_nothing_else_is_lost() {
+        for unknown in [r#""ko""#, r#""""#, "3", "null"] {
+            let saved = format!(r#"{{"linesHeld":5,"spokenLanguage":{unknown}}}"#);
+            let settings = parse(saved.as_bytes()).unwrap();
+            assert_eq!(
+                settings.spoken_language,
+                SpokenLanguage::English,
+                "{unknown}"
+            );
+            assert_eq!(settings.lines_held, 5, "{unknown}");
+        }
+        let chosen = parse(br#"{"spokenLanguage":"ja"}"#).unwrap();
+        assert_eq!(chosen.spoken_language.code(), "ja");
+    }
+
+    #[test]
+    fn a_second_line_is_wanted_unless_the_language_heard_is_the_readers() {
+        for (spoken, native, expected) in [
+            ("en", "en", false),
+            ("ja", "ja", false),
+            ("ja", "en", true),
+            ("en", "ja", true),
+            ("ja", "zh-Hant", true),
+        ] {
+            let saved = format!(r#"{{"spokenLanguage":"{spoken}","nativeLanguage":"{native}"}}"#);
+            let settings = parse(saved.as_bytes()).unwrap();
+            assert_eq!(settings.translates(), expected, "{spoken} to {native}");
         }
     }
 

@@ -5,7 +5,7 @@
 
 use crate::captions::{Captions, Message};
 use crate::i18n::{Key, Text};
-use crate::settings::{NativeLanguage, SpeechModel};
+use crate::settings::{NativeLanguage, SpeechModel, SpokenLanguage};
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Stdio};
@@ -100,6 +100,7 @@ fn read(mut output: impl BufRead, run: u64, sink: &(dyn Fn(u64, Output) + Send +
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Wanted {
     pub model: SpeechModel,
+    pub language: SpokenLanguage,
     pub translate_to: NativeLanguage,
 }
 
@@ -107,6 +108,7 @@ impl From<SpeechModel> for Wanted {
     fn from(model: SpeechModel) -> Wanted {
         Wanted {
             model,
+            language: SpokenLanguage::default(),
             translate_to: NativeLanguage::default(),
         }
     }
@@ -147,7 +149,7 @@ impl Supervisor {
             return;
         };
         let run = captions.begin();
-        captions.translating_into(run, wanted.translate_to);
+        captions.speaking(run, wanted.language, wanted.translate_to);
         match Process::start(&(self.command)(wanted), run, self.sink.clone()) {
             Ok(process) => self.process = Some((run, process)),
             Err(e) => {

@@ -1,8 +1,9 @@
-/// What the English is translated into: the reader's own language. Every one of these passed
-/// `scripts/translation-languages.swift`.
+/// What captions are translated into: the reader's own language.
+/// `scripts/translation-languages.swift` says which of these each spoken language can reach.
 public enum TranslationTarget: String, Sendable, CaseIterable {
   case traditionalChinese = "zh-Hant"
   case simplifiedChinese = "zh-Hans"
+  case english = "en"
   case japanese = "ja"
   case korean = "ko"
   case spanish = "es"
@@ -18,6 +19,7 @@ public enum TranslationTarget: String, Sendable, CaseIterable {
     switch self {
     case .traditionalChinese: "Traditional Chinese"
     case .simplifiedChinese: "Simplified Chinese"
+    case .english: "English"
     case .japanese: "Japanese"
     case .korean: "Korean"
     case .spanish: "Spanish"

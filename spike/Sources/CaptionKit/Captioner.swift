@@ -1,19 +1,44 @@
 import Foundation
 import MoonshineVoice
 
+/// The language heard. It is chosen by hand, and each one has a model of its own.
+public enum SpokenLanguage: String, CaseIterable, Sendable {
+  case english = "en"
+  case japanese = "ja"
+
+  public var name: String {
+    switch self {
+    case .english: "English"
+    case .japanese: "Japanese"
+    }
+  }
+
+  /// The engine's words as a caption line. Japanese is written without spaces between words, but
+  /// the engine leaves one now and then, mostly in a line it was made to cut.
+  func tidied(_ words: String) -> String {
+    let line = words.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard self == .japanese else { return line }
+    // Only between two Japanese characters: Latin words among them keep their spaces.
+    return line.replacing(
+      /([\u{3000}-\u{30FF}\u{3400}-\u{9FFF}\u{FF00}-\u{FFEF}])\s+(?=[\u{3000}-\u{30FF}\u{3400}-\u{9FFF}\u{FF00}-\u{FFEF}])/
+    ) { String($0.1) }
+  }
+}
+
 public enum CaptionModel: String, CaseIterable, Sendable {
   case tiny, small, medium
 
-  var arch: ModelArch {
+  /// Japanese has no medium streaming model, so `medium` hears it with the small one.
+  func arch(for language: SpokenLanguage) -> ModelArch {
     switch self {
     case .tiny: .tinyStreaming
     case .small: .smallStreaming
-    case .medium: .mediumStreaming
+    case .medium: language == .japanese ? .smallStreaming : .mediumStreaming
     }
   }
 }
 
-/// English audio in, caption lines out. Owns the model, its thread and the audio clock.
+/// Speech in one language in, caption lines out. Owns the model, its thread and the audio clock.
 public final class Captioner: @unchecked Sendable {
   private let transcriber: Transcriber
   private let stream: MoonshineVoice.Stream
@@ -21,6 +46,7 @@ public final class Captioner: @unchecked Sendable {
   private let onEvent: @Sendable (CaptionEvent) -> Void
   private let onError: @Sendable (String) -> Void
   private let idleSilence: Bool
+  private let language: SpokenLanguage
 
   // Guarded by `lock`.
   private let lock = NSLock()
@@ -43,6 +69,7 @@ public final class Captioner: @unchecked Sendable {
   /// Throws ``SpeechModelProblem`` if the model cannot be had.
   public static func load(
     model: CaptionModel,
+    language: SpokenLanguage = .english,
     idleSilence: Bool = true,
     cacheDirectory: URL? = nil,
     download: URLSessionConfiguration = .speechModelDownload,
@@ -50,32 +77,41 @@ public final class Captioner: @unchecked Sendable {
     onError: @escaping @Sendable (String) -> Void = { _ in },
     onEvent: @escaping @Sendable (CaptionEvent) -> Void
   ) async throws -> Captioner {
+    var options = [
+      TranscriberOption(name: "return_audio_data", value: "false"),
+      // The engine has a second 0.5 s gate of its own. Small chunks can fall just short of
+      // it and wait another half second, so only the stream's `updateInterval` should decide.
+      TranscriberOption(name: "transcription_interval", value: "0.2"),
+    ]
+    if language == .japanese {
+      // The engine gives up on a line at this many tokens a second of audio, 6.5 unless told.
+      // Its options reference asks for about 13 for many languages not in Latin script.
+      options.append(TranscriberOption(name: "max_tokens_per_second", value: "13.0"))
+    }
     let transcriber: Transcriber
     do {
       transcriber = try await Transcriber.load(
-        language: "en", modelArch: model.arch, cacheDirectory: cacheDirectory,
-        options: [
-          TranscriberOption(name: "return_audio_data", value: "false"),
-          // The engine has a second 0.5 s gate of its own. Small chunks can fall just short of
-          // it and wait another half second, so only the stream's `updateInterval` should decide.
-          TranscriberOption(name: "transcription_interval", value: "0.2"),
-        ],
+        language: language.rawValue, modelArch: model.arch(for: language),
+        cacheDirectory: cacheDirectory, options: options,
         downloader: AssetDownloader(session: URLSession(configuration: download)),
         onProgress: { onDownload?($0.relativePath) })
     } catch {
       throw SpeechModelProblem(error)
     }
     return try Captioner(
-      transcriber: transcriber, idleSilence: idleSilence, onError: onError, onEvent: onEvent)
+      transcriber: transcriber, language: language, idleSilence: idleSilence, onError: onError,
+      onEvent: onEvent)
   }
 
   private init(
     transcriber: Transcriber,
+    language: SpokenLanguage,
     idleSilence: Bool,
     onError: @escaping @Sendable (String) -> Void,
     onEvent: @escaping @Sendable (CaptionEvent) -> Void
   ) throws {
     self.transcriber = transcriber
+    self.language = language
     self.idleSilence = idleSilence
     self.onError = onError
     self.onEvent = onEvent
@@ -156,7 +192,7 @@ public final class Captioner: @unchecked Sendable {
     // A pass can report a completed line as changed too; only completion speaks for it.
     guard final || (event is LineTextChanged && !line.isComplete) else { return }
     guard !doneLines.contains(line.lineId) else { return }
-    let text = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
+    let text = language.tidied(line.text)
     if final {
       doneLines.insert(line.lineId)
       let wasOpen = openLines.remove(line.lineId) != nil

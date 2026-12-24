@@ -49,3 +49,11 @@ test("each line is marked with the language of its own translation", () => {
   ];
   expect(draw({ kind: "live", lines }).match(/lang="[^"]+"/g)).toEqual(['lang="zh-Hant"', 'lang="ja"']);
 });
+
+test("the first line is marked with the language it was heard in, and older lines keep theirs", () => {
+  const lines = [
+    { ...line, lang: "en", translation: "九點見。" },
+    { ...line, id: "2", text: "九時に会おう", lang: "ja", translation: "" },
+  ];
+  expect(draw({ kind: "live", lines }).match(/lang="[^"]+"/g)).toEqual(['lang="en"', 'lang="zh-Hant"', 'lang="ja"']);
+});

@@ -12,7 +12,7 @@ The strip keeps the last 3 lines on screen (you can choose 2 to 6), so you have 
 
 ![The strip scrolled back one line, with a count of new lines below and how to return to live](images/scroll-back.png)
 
-Settings cover the number of lines, text size, your language, translation on or off, where the strip sits, how strong its background is, whether clicks pass through it, and the shortcuts.
+Settings cover the number of lines, text size, the spoken language, your language, translation on or off, where the strip sits, how strong its background is, whether clicks pass through it, and the shortcuts.
 
 <img src="images/settings.png" alt="The Settings window with Captions, Caption strip and Shortcuts sections" width="480">
 
@@ -24,7 +24,9 @@ Start or stop, show or hide, Settings and Quit are in the "CC" menu bar menu. Sh
 
 macOS asks for permission to record system audio the first time captions start. Without it the strip says it hears nothing.
 
-Your language can be Traditional Chinese, Simplified Chinese, Japanese, Korean, Spanish, French, German, Italian, Portuguese, or English, which shows the captions alone. Translation needs Apple's language pack: System Settings, General, Language & Region, Translation Languages, then download English and your language (Chinese is listed as Chinese (Mandarin, Traditional) or (Mandarin, Simplified)). Captions work in English without it.
+The spoken language is English by default. Japanese is on trial, so the setting is greyed out until you open developer mode: hold Option while you choose Settings in the CC menu. Japanese then stays on until you quit the app, and each start is in English. Japanese captions use a smaller model, and each language's model is downloaded the first time you choose it.
+
+Your language can be Traditional Chinese, Simplified Chinese, Japanese, Korean, Spanish, French, German, Italian, Portuguese, or English. If it is the spoken one, the captions show alone. Translation needs Apple's language pack: System Settings, General, Language & Region, Translation Languages, then download the spoken language and yours (Chinese is listed as Chinese (Mandarin, Traditional) or (Mandarin, Simplified)). Captions work without it.
 
 ## Requirements
 
@@ -51,5 +53,5 @@ The first start takes longer while Rust compiles. Press Ctrl+C to stop. The app 
 | `bun run test` | TypeScript and Rust tests |
 | `bun run build` | Frontend build |
 | `bun run build:helper` | Build the speech helper for the app (dev, build, test and lint do this) |
-| `bun run test:helper` | Run the real helper on a sound file; needs the medium model (downloaded on first use) and the language pack |
+| `bun run test:helper` | Run the real helper on a sound file; needs the medium English and small Japanese models (downloaded on first use) and the language packs |
 | `bun run lint` | Rust and Swift checks (run `bun run build` first on a fresh clone) |

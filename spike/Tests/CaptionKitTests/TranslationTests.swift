@@ -260,6 +260,28 @@ struct TranslationInputTests {
     }
   }
 
+  @Test func opusRefusesJapanese() async {
+    await #expect {
+      try await TranslatorKind.opus.load(from: .japanese)
+    } throws: {
+      "\($0)".contains("English")
+    }
+  }
+
+  @Test func japaneseCanBeCaptionedAndTranslatedIntoEnglish() throws {
+    let options = try Options(["--language", "ja", "--translate", "apple", "--to", "en"])
+    #expect(options.language == .japanese)
+    #expect(options.target == .english)
+    #expect(try Options([]).language == .english)
+    #expect(throws: Options.Problem.self) { try Options(["--language", "xx"]) }
+    #expect(throws: Options.Problem.self) {
+      try Options(["--language", "ja", "--translate", "apple", "--to", "ja"])
+    }
+    #expect(throws: Options.Problem.self) {
+      try Options(["--translate", "apple", "--to", "en"])
+    }
+  }
+
   @Test func translationOptions() throws {
     #expect(try Options(["--translate", "apple"]).target == .traditionalChinese)
     #expect(try Options(["--translate", "apple", "--to", "ja"]).target == .japanese)

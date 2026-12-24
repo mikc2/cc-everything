@@ -9,6 +9,8 @@
 export interface CaptionLine {
   id: string;
   text: string;
+  /** The language tag of `text`, so that it is drawn with that language's glyphs. */
+  lang?: string;
   /** Null until the translator delivers it, which can be after the line is final. */
   translation: string | null;
   /** The language tag of `translation`. Lines from before a change of language keep theirs. */
@@ -33,8 +35,8 @@ export interface CaptionState {
 }
 
 export type CaptionEvent =
-  | { kind: "partial"; id: string; text: string; lag?: number }
-  | { kind: "final"; id: string; text: string; lag?: number }
+  | { kind: "partial"; id: string; text: string; lang?: string; lag?: number }
+  | { kind: "final"; id: string; text: string; lang?: string; lag?: number }
   /** Empty text means there will be no translation. */
   | { kind: "translation"; id: string; text: string; lang?: string }
   /** A line that turned out to have no words. */
@@ -54,7 +56,7 @@ export function captionsReducer(state: CaptionState, event: CaptionEvent): Capti
   switch (event.kind) {
     case "partial":
     case "final":
-      return writeText(state, event.id, event.text, event.kind === "final", event.lag);
+      return writeText(state, event);
     case "remove":
       return remove(state, event.id);
     case "translation": {
@@ -89,9 +91,10 @@ export function captionView(state: CaptionState, held: number): CaptionView {
   };
 }
 
-function writeText(state: CaptionState, id: string, text: string, final: boolean, lag: number | undefined): CaptionState {
+function writeText(state: CaptionState, { kind, id, text, lang, lag }: Extract<CaptionEvent, { kind: "partial" | "final" }>): CaptionState {
   const index = state.lines.findIndex((line) => line.id === id);
-  const said = lag === undefined ? { text, final } : { text, final, lag };
+  const final = kind === "final";
+  const said = { text, final, ...(lang === undefined ? {} : { lang }), ...(lag === undefined ? {} : { lag }) };
   if (index < 0) {
     if (state.trimmed.includes(id)) return state;
     return trim({ ...state, lines: [...state.lines, { id, ...said, translation: null }] });
