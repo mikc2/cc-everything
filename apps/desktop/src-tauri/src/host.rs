@@ -4,7 +4,9 @@
 use crate::captions::{Captions, StatusView};
 use crate::helper::Wanted;
 use crate::i18n::{AppLanguage, Language, Text};
-use crate::settings::{self, NativeLanguage, Position, Settings, SpeechModel, Store};
+use crate::settings::{
+    self, NativeLanguage, Position, Settings, SpeechModel, SpokenLanguage, Store,
+};
 use crate::shortcuts::{Action, Registrar, Registration};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -23,6 +25,7 @@ pub enum Change {
     Shortcut { action: Action, accelerator: String },
     SpeechModel(SpeechModel),
     NativeLanguage(NativeLanguage),
+    SpokenLanguage(SpokenLanguage),
     ShowLag(bool),
     AppLanguage(AppLanguage),
 }
@@ -145,6 +148,7 @@ impl<R: Registrar> Host<R> {
     pub fn wanted(&self) -> Option<Wanted> {
         self.session.running.then_some(Wanted {
             model: self.settings.speech_model,
+            language: self.settings.spoken_language,
             translate_to: self.settings.native_language,
         })
     }
@@ -167,6 +171,7 @@ impl<R: Registrar> Host<R> {
             Change::ClickThrough(on) => next.click_through = on,
             Change::SpeechModel(model) => next.speech_model = model,
             Change::NativeLanguage(language) => next.native_language = language,
+            Change::SpokenLanguage(language) => next.spoken_language = language,
             Change::ShowLag(on) => next.show_lag = on,
             Change::AppLanguage(language) => next.app_language = language,
             Change::Shortcut {
@@ -465,6 +470,23 @@ mod tests {
         assert_eq!(host.snapshot().ui_language, Language::English);
         // Changing it says nothing to the helper.
         assert_eq!(host.wanted(), Some(SpeechModel::Medium.into()));
+    }
+
+    #[test]
+    fn another_spoken_language_is_a_new_run_of_the_helper_and_is_saved() {
+        let dir = TempDir::new();
+        let mut host = start(&dir);
+        let before = host.wanted();
+        host.change(change(r#"{"kind":"spokenLanguage","value":"ja"}"#));
+        assert_ne!(host.wanted(), before);
+        assert_eq!(
+            host.wanted().map(|wanted| wanted.language),
+            Some(SpokenLanguage::Japanese)
+        );
+        assert_eq!(
+            start(&dir).settings().spoken_language,
+            SpokenLanguage::Japanese
+        );
     }
 
     #[test]

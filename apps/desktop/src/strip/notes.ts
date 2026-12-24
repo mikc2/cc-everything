@@ -1,7 +1,7 @@
 /** What the reader needs to be told about how captioning is going. */
 
 import type { TFunction } from "i18next";
-import { type CaptionStatus, ownNames, type Settings } from "../host/snapshot.ts";
+import { type CaptionStatus, ownNames, type Settings, translates } from "../host/snapshot.ts";
 
 export interface Note {
   /** The part of System Settings that would help, if any. */
@@ -12,7 +12,7 @@ export interface Note {
 /** The strip is click-through, so it names menu items rather than offer buttons. */
 export function statusNotes(
   status: CaptionStatus,
-  { translation, nativeLanguage }: Pick<Settings, "translation" | "nativeLanguage">,
+  { translation, nativeLanguage, spokenLanguage }: Pick<Settings, "translation" | "nativeLanguage" | "spokenLanguage">,
   lines: number,
   t: TFunction,
 ): Note[] {
@@ -46,13 +46,14 @@ export function statusNotes(
       return _exhaustive;
     }
   }
-  // Said only while captions run; English carries on without a translation.
-  if (translation && nativeLanguage !== "en" && status.phase !== "off" && status.phase !== "failed") {
+  // Said only while captions run; they carry on without a translation.
+  if (translation && translates({ nativeLanguage, spokenLanguage }) && status.phase !== "off" && status.phase !== "failed") {
     const language = ownNames[nativeLanguage];
+    const spoken = t(`pack.${spokenLanguage}`);
     if (status.translator === "languagePackMissing") {
-      notes.push({ pane: "languagePack", text: t("strip.packMissing", { language, pack: t(`pack.${nativeLanguage}`), menuItem: t("menu.languagePack") }) });
+      notes.push({ pane: "languagePack", text: t("strip.packMissing", { language, spoken, pack: t(`pack.${nativeLanguage}`), menuItem: t("menu.languagePack") }) });
     } else if (status.translator === "unavailable") {
-      notes.push({ text: t("strip.translationUnavailable", { language }) });
+      notes.push({ text: t("strip.translationUnavailable", { language, spoken }) });
     }
   }
   return notes;

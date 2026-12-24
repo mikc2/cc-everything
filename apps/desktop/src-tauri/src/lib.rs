@@ -196,6 +196,8 @@ fn live_helper(program: PathBuf) -> impl Fn(helper::Wanted) -> helper::Command {
             "--system-audio",
             "--model",
             wanted.model.name(),
+            "--language",
+            wanted.language.code(),
             "--translate-to",
             wanted.translate_to.code(),
         ]

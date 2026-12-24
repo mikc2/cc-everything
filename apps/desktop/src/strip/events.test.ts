@@ -21,13 +21,20 @@ test("a strip on screen stays where the reader left it", () => {
   expect(offScreenEvents({ running: true, stripVisible: true })).toEqual([]);
 });
 
-const said = { id: "1-1", text: "Hello.", translation: null, translationLang: "zh-Hant", final: false, lag: 0.3 } as const;
+const said = { id: "1-1", text: "Hello.", lang: "en", translation: null, translationLang: "zh-Hant", final: false, lag: 0.3 } as const;
 
 test("a host line grows, ends and gets its translation", () => {
   const state = [said, { ...said, final: true }, { ...said, final: true, translation: "哈囉。" }]
     .flatMap(lineEvents)
     .reduce(captionsReducer, emptyCaptions);
-  expect(state.lines).toEqual([{ id: "1-1", text: "Hello.", translation: "哈囉。", translationLang: "zh-Hant", final: true, lag: 0.3 }]);
+  expect(state.lines).toEqual([{ id: "1-1", text: "Hello.", lang: "en", translation: "哈囉。", translationLang: "zh-Hant", final: true, lag: 0.3 }]);
+});
+
+test("lines from before a change of spoken language keep their own tags", () => {
+  const english = { ...said, final: true, translation: "哈囉。" } as const;
+  const japanese = { ...said, id: "2-1", text: "こんにちは", lang: "ja", translation: "Hello.", translationLang: "en", final: true } as const;
+  const state = [english, japanese].flatMap(lineEvents).reduce(captionsReducer, emptyCaptions);
+  expect(state.lines.map(({ lang, translationLang }) => [lang, translationLang])).toEqual([["en", "zh-Hant"], ["ja", "en"]]);
 });
 
 test("an older copy of a line cannot undo a newer one", () => {

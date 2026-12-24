@@ -2,7 +2,7 @@ import { captionsReducer, captionView, emptyCaptions, TextStrip } from "@cc-ever
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { setStripHeight, useCaptionLines, useSnapshot, useStripCommands } from "../host/client.ts";
-import type { HostLine } from "../host/snapshot.ts";
+import { type HostLine, translates } from "../host/snapshot.ts";
 import { shortcutLabel } from "../shortcuts.ts";
 import { commandEvent, lineEvents, offScreenEvents } from "./events.ts";
 import { statusNotes } from "./notes.ts";
@@ -47,7 +47,7 @@ export default function StripApp() {
         view={captionView(captions, held)}
         showTranslation={settings.translation}
         awaitTranslation={
-          settings.nativeLanguage !== "en" && status.translator !== "languagePackMissing" && status.translator !== "unavailable"
+          translates(settings) && status.translator !== "languagePackMissing" && status.translator !== "unavailable"
         }
         textSize={settings.textSize}
         scrolledBackHeading={({ linesBack, newBelow }) => t("strip.scrolledBack", { count: linesBack, newBelow })}
