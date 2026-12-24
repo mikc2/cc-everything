@@ -8,6 +8,8 @@ export interface TextStripProps {
   awaitTranslation: boolean;
   /** Size of the first line in px; the translation is one px smaller. */
   textSize: number;
+  /** How the caption lines are aligned. The scrolled-back header stays put. */
+  textAlign: "left" | "center" | "right";
   /** The first line of the scrolled-back header, in the reader's language. */
   scrolledBackHeading: (counts: { linesBack: number; newBelow: number }) => string;
   /** How to get back, shown while scrolled back. Text only: clicks pass through the strip. */
@@ -17,7 +19,7 @@ export interface TextStripProps {
 }
 
 /** The held caption lines, each with its translation, and the scroll-back header. */
-export function TextStrip({ view, showTranslation, awaitTranslation, textSize, scrolledBackHeading, returnHint, showLag }: TextStripProps): ReactNode {
+export function TextStrip({ view, showTranslation, awaitTranslation, textSize, textAlign, scrolledBackHeading, returnHint, showLag }: TextStripProps): ReactNode {
   return (
     <div style={column(12)}>
       {view.kind === "scrolledBack" && (
@@ -34,6 +36,7 @@ export function TextStrip({ view, showTranslation, awaitTranslation, textSize, s
           dim={view.kind === "live" && index < view.lines.length - 1}
           translation={showTranslation ? (line.translation ?? (awaitTranslation ? "…" : "")) : ""}
           textSize={textSize}
+          textAlign={textAlign}
           note={showLag && line.final && line.lag !== undefined ? `lag ${line.lag.toFixed(1)} s` : undefined}
         />
       ))}
@@ -47,12 +50,13 @@ interface RowProps {
   /** Empty for none. */
   translation: string;
   textSize: number;
+  textAlign: TextStripProps["textAlign"];
   note: string | undefined;
 }
 
-function Row({ line, dim, translation, textSize, note }: RowProps): ReactNode {
+function Row({ line, dim, translation, textSize, textAlign, note }: RowProps): ReactNode {
   return (
-    <div style={column(2)}>
+    <div style={{ ...column(2), textAlign }}>
       <div lang={line.lang} style={{ fontSize: textSize, lineHeight: 1.3, color: dim ? "#d0d0d4" : "#ffffff" }}>
         {line.text}
       </div>

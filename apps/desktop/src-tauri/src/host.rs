@@ -5,7 +5,7 @@ use crate::captions::{Captions, StatusView};
 use crate::helper::Wanted;
 use crate::i18n::{AppLanguage, Language, Text};
 use crate::settings::{
-    self, NativeLanguage, Position, Settings, SpeechModel, SpokenLanguage, Store,
+    self, NativeLanguage, Position, Settings, SpeechModel, SpokenLanguage, Store, TextAlign,
 };
 use crate::shortcuts::{Action, Registrar, Registration};
 use serde::{Deserialize, Serialize};
@@ -19,6 +19,7 @@ pub enum Change {
     Translation(bool),
     LinesHeld(u8),
     TextSize(u8),
+    TextAlign(TextAlign),
     Position(Position),
     Background(u8),
     ClickThrough(bool),
@@ -170,6 +171,7 @@ impl<R: Registrar> Host<R> {
             Change::Translation(on) => next.translation = on,
             Change::LinesHeld(lines) => next.lines_held = lines,
             Change::TextSize(size) => next.text_size = size,
+            Change::TextAlign(align) => next.text_align = align,
             Change::Position(position) => next.position = position,
             Change::Background(percent) => next.background = percent,
             Change::ClickThrough(on) => next.click_through = on,
@@ -515,6 +517,16 @@ mod tests {
         assert_eq!(heard(&host), Some(SpokenLanguage::English));
         host.change(change(r#"{"kind":"nativeLanguage","value":"ja"}"#));
         assert_eq!(host.settings().native_language, NativeLanguage::Japanese);
+    }
+
+    #[test]
+    fn a_new_alignment_is_saved_and_says_nothing_to_the_helper() {
+        let dir = TempDir::new();
+        let mut host = start(&dir);
+        let before = host.wanted();
+        host.change(change(r#"{"kind":"textAlign","value":"right"}"#));
+        assert_eq!(host.wanted(), before);
+        assert_eq!(start(&dir).settings().text_align, TextAlign::Right);
     }
 
     #[test]
