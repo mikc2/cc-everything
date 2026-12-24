@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
 import type { CaptionStatus } from "../host/snapshot.ts";
+import i18n from "../i18n.ts";
 import { statusNotes } from "./notes.ts";
 
 const listening: CaptionStatus = { phase: "listening", silent: false, translator: "ready", problem: null };
+const t = i18n.getFixedT("en");
 const said = (status: Partial<CaptionStatus>, translation = true, lines = 2) =>
-  statusNotes({ ...listening, ...status }, translation, lines)
+  statusNotes({ ...listening, ...status }, translation, lines, t)
     .map((note) => note.text)
     .join(" ");
 
@@ -16,7 +18,7 @@ test("nothing is said while captions are coming through", () => {
 test("silence says how to check the permission", () => {
   expect(said({ silent: true })).toContain("Hearing nothing");
   expect(said({ silent: true })).toContain("System Audio Recording Only");
-  expect(statusNotes({ ...listening, silent: true }, true, 0)[0]?.pane).toBe("audioPermission");
+  expect(statusNotes({ ...listening, silent: true }, true, 0, t)[0]?.pane).toBe("audioPermission");
 });
 
 test("a missing language pack is explained only if Chinese is wanted", () => {
@@ -26,7 +28,7 @@ test("a missing language pack is explained only if Chinese is wanted", () => {
 });
 
 test("both can be told at once", () => {
-  expect(statusNotes({ ...listening, silent: true, translator: "languagePackMissing" }, true, 0)).toHaveLength(2);
+  expect(statusNotes({ ...listening, silent: true, translator: "languagePackMissing" }, true, 0, t)).toHaveLength(2);
 });
 
 test("a failure says why and what to do, and nothing stale besides", () => {

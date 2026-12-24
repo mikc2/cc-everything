@@ -1,5 +1,7 @@
 /** How accelerators are written, read from the keyboard, and where they clash. */
 
+import type { TFunction } from "i18next";
+
 /** In the order macOS writes them. */
 const modifiers = [
   { token: "control", symbol: "⌃", word: "Control", name: "Ctrl" },
@@ -8,21 +10,24 @@ const modifiers = [
   { token: "super", symbol: "⌘", word: "Command", name: "Win" },
 ] as const;
 
-const arrows: Record<string, { symbol: string; word: string }> = {
-  ArrowUp: { symbol: "↑", word: "Up" },
-  ArrowDown: { symbol: "↓", word: "Down" },
-  ArrowLeft: { symbol: "←", word: "Left" },
-  ArrowRight: { symbol: "→", word: "Right" },
-};
+const arrows = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" } as const;
 
-/** `symbols` is ⌥⌘C for menus and buttons; `words` is Option Command C for a sentence. */
-export function shortcutLabel(accelerator: string, platform: string, style: "symbols" | "words"): string {
+function isArrow(code: string): code is keyof typeof arrows {
+  return Object.hasOwn(arrows, code);
+}
+
+/**
+ * `symbols` is ⌥⌘C for menus and buttons; `words` is Option Command C for a
+ * sentence, with `t` naming the arrow keys. The modifiers keep Apple's names.
+ */
+export function shortcutLabel(accelerator: string, platform: string, style: "symbols" | "words", t: TFunction): string {
   const parts = accelerator.split("+");
   const code = parts.at(-1) ?? "";
   const held = modifiers.filter((modifier) => parts.slice(0, -1).includes(modifier.token));
-  const arrow = arrows[code];
-  const key = arrow ? arrow[style === "symbols" ? "symbol" : "word"] : code.replace(/^(Key|Digit)/, "");
-  if (platform !== "macos") return [...held.map((m) => m.name), arrow?.word ?? key].join("+");
+  const plain = code.replace(/^(Key|Digit)/, "");
+  const word = isArrow(code) ? t(`key.${code}`) : plain;
+  if (platform !== "macos") return [...held.map((m) => m.name), word].join("+");
+  const key = isArrow(code) ? (style === "symbols" ? arrows[code] : word) : plain;
   if (style === "words") return [...held.map((m) => m.word), key].join(" ");
   return held.map((m) => m.symbol).join("") + key;
 }
@@ -44,13 +49,13 @@ export function acceleratorFrom(event: Keys): string | null {
  * nothing but this list will mention it. What then happens to the other app's
  * shortcut hasn't been tested.
  */
-export function clashWarning(accelerator: string, platform: string): string | null {
+export function clashWarning(accelerator: string, platform: string): "clash.hideOthers" | "clash.finderChrome" | null {
   if (platform !== "macos") return null;
   switch (accelerator) {
     case "alt+super+KeyH":
-      return "macOS uses this for “Hide Others”, which may stop working while CC Everything is running.";
+      return "clash.hideOthers";
     case "alt+super+KeyC":
-      return "Finder and Chrome also use this, and theirs may stop working while CC Everything is running.";
+      return "clash.finderChrome";
     default:
       return null;
   }

@@ -1,7 +1,9 @@
 //! The saved settings: their shape, their rules and the file they live in.
 
+use crate::i18n::{AppLanguage, Key, Text};
 use crate::shortcuts::Shortcuts;
-use serde::{Deserialize, Serialize};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer, Serialize};
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
@@ -53,6 +55,8 @@ pub struct Settings {
     pub shortcuts: Shortcuts,
     pub speech_model: SpeechModel,
     pub show_lag: bool,
+    #[serde(deserialize_with = "or_default")]
+    pub app_language: AppLanguage,
 }
 
 impl Default for Settings {
@@ -67,37 +71,49 @@ impl Default for Settings {
             shortcuts: Shortcuts::default(),
             speech_model: SpeechModel::Medium,
             show_lag: false,
+            app_language: AppLanguage::System,
         }
     }
 }
 
 impl Settings {
-    pub fn validate(&self) -> Result<(), String> {
-        check("Lines on screen", self.lines_held, LINES_HELD)?;
-        check("Text size", self.text_size, TEXT_SIZE)?;
-        check("Background strength", self.background, BACKGROUND)?;
+    pub fn validate(&self) -> Result<(), Text> {
+        check(Key::LinesHeld, self.lines_held, LINES_HELD)?;
+        check(Key::TextSize, self.text_size, TEXT_SIZE)?;
+        check(Key::Background, self.background, BACKGROUND)?;
         self.shortcuts.validate()
     }
 }
 
-fn check(name: &str, value: u8, range: RangeInclusive<u8>) -> Result<(), String> {
+/// A value this version doesn't know, perhaps from a newer one, takes the
+/// default instead of spoiling every other setting.
+fn or_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned + Default,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(T::deserialize(value).unwrap_or_default())
+}
+
+fn check(name: Key, value: u8, range: RangeInclusive<u8>) -> Result<(), Text> {
     if range.contains(&value) {
         return Ok(());
     }
-    Err(format!(
-        "{name} must be from {} to {}, not {value}.",
-        range.start(),
-        range.end()
-    ))
+    Err(Text::from(Key::Range)
+        .with("name", name)
+        .with("min", Text::raw(range.start()))
+        .with("max", Text::raw(range.end()))
+        .with("value", Text::raw(value)))
 }
 
-fn parse(bytes: &[u8]) -> Result<Settings, String> {
-    let value: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+fn parse(bytes: &[u8]) -> Result<Settings, Text> {
+    let value: serde_json::Value = serde_json::from_slice(bytes).map_err(Text::raw)?;
     // serde would also read a struct from a list, taking `[]` for all defaults.
     if !value.is_object() {
-        return Err("not a settings object".into());
+        return Err(Key::NotSettings.into());
     }
-    let mut settings: Settings = serde_json::from_value(value).map_err(|e| e.to_string())?;
+    let mut settings: Settings = serde_json::from_value(value).map_err(Text::raw)?;
     settings.shortcuts = settings.shortcuts.canonical()?;
     settings.validate()?;
     Ok(settings)
@@ -110,24 +126,23 @@ pub enum Store {
     File(PathBuf),
     /// There is a file that couldn't be read or moved aside. It may be the
     /// user's good settings, so nothing is written over it.
-    LeftAlone { why: String },
+    LeftAlone { why: Text },
 }
 
 impl Store {
     /// Writes beside the file and renames over it, so a crash leaves the old
     /// one whole. A file being left alone is not written, which is not an error:
     /// the change then lasts until the app quits.
-    pub fn save(&self, settings: &Settings) -> Result<(), String> {
+    pub fn save(&self, settings: &Settings) -> Result<(), Text> {
         match self {
-            Store::File(dir) => {
-                write(dir, settings).map_err(|e| format!("Couldn't save your settings. ({e})"))
-            }
+            Store::File(dir) => write(dir, settings)
+                .map_err(|e| Text::from(Key::SaveFailed).with("error", Text::raw(e))),
             Store::LeftAlone { .. } => Ok(()),
         }
     }
 
     /// Something that stays true for as long as this store is in use.
-    pub fn standing_notice(&self) -> Option<&str> {
+    pub fn standing_notice(&self) -> Option<&Text> {
         match self {
             Store::File(_) => None,
             Store::LeftAlone { why } => Some(why),
@@ -160,7 +175,7 @@ pub struct Loaded {
     pub settings: Settings,
     pub store: Store,
     /// News about this load, stale once something has been saved.
-    pub notice: Option<String>,
+    pub notice: Option<Text>,
 }
 
 /// The saved settings, or the defaults with a sentence saying why. A corrupt
@@ -176,10 +191,7 @@ pub fn load(dir: &Path) -> Loaded {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return defaults(file(), None),
         Err(e) => {
-            let why = format!(
-                "Saved settings couldn't be opened ({e}), so the defaults are in use. \
-                 The file is left as it is, and changes only last until you quit."
-            );
+            let why = Text::from(Key::Unopenable).with("error", Text::raw(e));
             return defaults(Store::LeftAlone { why }, None);
         }
     };
@@ -193,18 +205,19 @@ pub fn load(dir: &Path) -> Loaded {
         }
         Err(problem) => problem,
     };
-    let unreadable =
-        format!("Saved settings couldn't be read ({problem}), so the defaults are in use.");
     match set_aside(dir) {
         Ok(name) => defaults(
             file(),
-            Some(format!("{unreadable} The old file was kept as {name}.")),
+            Some(
+                Text::from(Key::UnreadableKept)
+                    .with("problem", problem)
+                    .with("name", Text::raw(name)),
+            ),
         ),
         Err(e) => {
-            let why = format!(
-                "{unreadable} The old file couldn't be set aside ({e}), so it is left as it is, \
-                 and changes only last until you quit."
-            );
+            let why = Text::from(Key::UnreadableLeft)
+                .with("problem", problem)
+                .with("error", Text::raw(e));
             defaults(Store::LeftAlone { why }, None)
         }
     }
@@ -213,7 +226,12 @@ pub fn load(dir: &Path) -> Loaded {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+    use crate::i18n::Language;
     use std::sync::atomic::{AtomicU32, Ordering};
+
+    fn english(text: &Text) -> String {
+        text.render(Language::English)
+    }
 
     /// A fresh directory per test, removed when it goes out of scope.
     pub struct TempDir(pub PathBuf);
@@ -276,7 +294,7 @@ pub mod tests {
             let loaded = load(&dir.0);
             assert_eq!(loaded.settings, Settings::default(), "{bad:?}");
             assert_eq!(loaded.store, Store::File(dir.0.clone()), "{bad:?}");
-            assert!(loaded.notice.unwrap().contains(CORRUPT_FILE_NAME));
+            assert!(english(&loaded.notice.unwrap()).contains(CORRUPT_FILE_NAME));
             assert_eq!(fs::read(dir.0.join(CORRUPT_FILE_NAME)).unwrap(), bad);
         }
     }
@@ -305,7 +323,7 @@ pub mod tests {
         loaded.store.save(&Settings::default()).unwrap();
         set_mode(&path, 0o600);
 
-        assert!(loaded.store.standing_notice().unwrap().contains("opened"));
+        assert!(english(loaded.store.standing_notice().unwrap()).contains("opened"));
         assert_eq!(fs::read_to_string(&path).unwrap(), r#"{"linesHeld":5}"#);
         assert!(!dir.0.join(CORRUPT_FILE_NAME).exists());
     }
@@ -358,6 +376,18 @@ pub mod tests {
             assert_eq!(loaded.settings.lines_held, 5);
             assert_eq!(loaded.notice, None);
         }
+    }
+
+    #[test]
+    fn an_app_language_it_does_not_know_means_the_systems_and_nothing_else_is_lost() {
+        for unknown in [r#""fr""#, r#""""#, "3", "null", "[]"] {
+            let saved = format!(r#"{{"linesHeld":5,"appLanguage":{unknown}}}"#);
+            let settings = parse(saved.as_bytes()).unwrap();
+            assert_eq!(settings.app_language, AppLanguage::System, "{unknown}");
+            assert_eq!(settings.lines_held, 5, "{unknown}");
+        }
+        let chosen = parse(br#"{"appLanguage":"zh-Hans"}"#).unwrap();
+        assert_eq!(chosen.app_language, AppLanguage::SimplifiedChinese);
     }
 
     #[test]

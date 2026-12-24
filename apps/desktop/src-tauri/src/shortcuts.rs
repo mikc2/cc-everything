@@ -1,6 +1,7 @@
 //! The four global shortcuts: their defaults, their rules and keeping the system
 //! registration in step with them.
 
+use crate::i18n::{Key, Text};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut};
@@ -22,12 +23,12 @@ impl Action {
         Action::ReturnLive,
     ];
 
-    fn label(self) -> &'static str {
+    pub fn label(self) -> Key {
         match self {
-            Action::ToggleCaptions => "Start or stop captions",
-            Action::ToggleStrip => "Show or hide the strip",
-            Action::ScrollBack => "Scroll back",
-            Action::ReturnLive => "Return to live",
+            Action::ToggleCaptions => Key::ActionToggleCaptions,
+            Action::ToggleStrip => Key::ActionToggleStrip,
+            Action::ScrollBack => Key::ActionScrollBack,
+            Action::ReturnLive => Key::ActionReturnLive,
         }
     }
 }
@@ -79,7 +80,7 @@ impl Shortcuts {
     }
 
     /// Every accelerator rewritten in the one spelling, so equal keys compare equal.
-    pub fn canonical(mut self) -> Result<Self, String> {
+    pub fn canonical(mut self) -> Result<Self, Text> {
         for action in Action::ALL {
             let accelerator = canonical(self.get(action))?;
             self.set(action, accelerator);
@@ -88,13 +89,13 @@ impl Shortcuts {
     }
 
     /// Expects canonical spellings.
-    pub fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self) -> Result<(), Text> {
         for (i, action) in Action::ALL.into_iter().enumerate() {
             if let Some(other) = Action::ALL[..i]
                 .iter()
                 .find(|other| self.get(**other) == self.get(action))
             {
-                return Err(format!("Already used for “{}”.", other.label()));
+                return Err(Text::from(Key::ShortcutUsed).with("other", other.label()));
             }
         }
         Ok(())
@@ -213,19 +214,19 @@ fn allowed(key: Code) -> bool {
 /// A global shortcut takes its keys from every app. With one modifier that
 /// would swallow everyday keys such as Command-C or Control-C, so it takes two
 /// of Command, Option and Control. Shift doesn't count.
-pub fn canonical(accelerator: &str) -> Result<String, String> {
+pub fn canonical(accelerator: &str) -> Result<String, Text> {
     let shortcut: Shortcut = accelerator
         .parse()
-        .map_err(|_| format!("“{accelerator}” isn't a shortcut."))?;
+        .map_err(|_| Text::from(Key::ShortcutInvalid).with("keys", Text::raw(accelerator)))?;
     let held = [Modifiers::CONTROL, Modifiers::ALT, Modifiers::SUPER]
         .into_iter()
         .filter(|modifier| shortcut.mods.contains(*modifier))
         .count();
     if held < 2 {
-        return Err("A shortcut needs at least two of Command, Option and Control.".into());
+        return Err(Key::ShortcutTooFewModifiers.into());
     }
     if !allowed(shortcut.key) {
-        return Err("That key can't be a shortcut. Use a letter, number, arrow or F key.".into());
+        return Err(Key::ShortcutKeyNotAllowed.into());
     }
     Ok(shortcut.into_string())
 }
@@ -241,9 +242,9 @@ pub struct Registration<R> {
     registrar: R,
     held: BTreeMap<Action, String>,
     /// Shortcuts the system wouldn't register. True until they are held.
-    failed: BTreeMap<Action, String>,
+    failed: BTreeMap<Action, Text>,
     /// Why the last recording was turned down. Only news for a while.
-    refused: BTreeMap<Action, String>,
+    refused: BTreeMap<Action, Text>,
 }
 
 impl<R: Registrar> Registration<R> {
@@ -257,7 +258,7 @@ impl<R: Registrar> Registration<R> {
     }
 
     /// What to say about each shortcut; a fresh refusal outranks a standing failure.
-    pub fn errors(&self) -> BTreeMap<Action, String> {
+    pub fn errors(&self) -> BTreeMap<Action, Text> {
         let mut errors = self.failed.clone();
         errors.extend(self.refused.clone());
         errors
@@ -283,7 +284,7 @@ impl<R: Registrar> Registration<R> {
                 Err(e) => {
                     self.failed.insert(
                         action,
-                        format!("Couldn't register this shortcut. Choose another. ({e})"),
+                        Text::from(Key::ShortcutRegisterFailed).with("error", Text::raw(e)),
                     );
                 }
             }
@@ -305,7 +306,7 @@ impl<R: Registrar> Registration<R> {
         shortcuts: &Shortcuts,
         action: Action,
         accelerator: &str,
-        save: impl FnOnce(Shortcuts) -> Result<(), String>,
+        save: impl FnOnce(Shortcuts) -> Result<(), Text>,
     ) {
         // A new attempt supersedes every earlier refusal.
         self.clear_refusals();
@@ -322,8 +323,8 @@ impl<R: Registrar> Registration<R> {
         shortcuts: &Shortcuts,
         action: Action,
         accelerator: &str,
-        save: impl FnOnce(Shortcuts) -> Result<(), String>,
-    ) -> Result<(), String> {
+        save: impl FnOnce(Shortcuts) -> Result<(), Text>,
+    ) -> Result<(), Text> {
         let new = canonical(accelerator)?;
         let mut next = shortcuts.clone();
         next.set(action, new.clone());
@@ -332,9 +333,9 @@ impl<R: Registrar> Registration<R> {
         if self.held.get(&action) == Some(&new) {
             return save(next);
         }
-        self.registrar.register(&new).map_err(|e| {
-            format!("Couldn't register that shortcut, so the old one is kept. ({e})")
-        })?;
+        self.registrar
+            .register(&new)
+            .map_err(|e| Text::from(Key::ShortcutRebindFailed).with("error", Text::raw(e)))?;
         if let Err(problem) = save(next) {
             self.registrar.unregister(&new);
             return Err(problem);
@@ -362,7 +363,12 @@ impl<R: Registrar> Registration<R> {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+    use crate::i18n::Language;
     use std::collections::BTreeSet;
+
+    fn said(registration: &Registration<Fake>, action: Action) -> String {
+        registration.errors()[&action].render(Language::English)
+    }
 
     #[derive(Default)]
     pub struct Fake {
@@ -429,7 +435,7 @@ pub mod tests {
         registration.rebind(&shortcuts, Action::ScrollBack, "control+alt+KeyK", |_| {
             panic!("must not save")
         });
-        assert!(registration.errors()[&Action::ScrollBack].contains("old one is kept"));
+        assert!(said(&registration, Action::ScrollBack).contains("old one is kept"));
         assert!(
             registration
                 .registrar()
@@ -466,9 +472,9 @@ pub mod tests {
         let mut registration = Registration::new(Fake::default());
         registration.resume(&shortcuts);
         registration.rebind(&shortcuts, Action::ScrollBack, "control+alt+KeyK", |_| {
-            Err("disk full".into())
+            Err(Text::raw("disk full"))
         });
-        assert_eq!(registration.errors()[&Action::ScrollBack], "disk full");
+        assert_eq!(said(&registration, Action::ScrollBack), "disk full");
         assert!(!registration.registrar().held.contains("control+alt+KeyK"));
         assert!(
             registration
@@ -526,9 +532,9 @@ pub mod tests {
         let mut registration = Registration::new(taken(&[&shortcuts.toggle_strip]));
         registration.resume(&shortcuts);
         registration.rebind(&shortcuts, Action::ToggleStrip, "KeyK", |_| Ok(()));
-        assert!(registration.errors()[&Action::ToggleStrip].contains("at least two"));
+        assert!(said(&registration, Action::ToggleStrip).contains("at least two"));
         registration.clear_refusals();
-        assert!(registration.errors()[&Action::ToggleStrip].contains("Couldn't register"));
+        assert!(said(&registration, Action::ToggleStrip).contains("Couldn't register"));
     }
 
     #[test]

@@ -52,7 +52,7 @@ fn captioning(file: PathBuf, dir: &TempDir) -> (Host<Fake>, Supervisor, Receiver
         },
         sink,
     );
-    let host = Host::start(dir.0.clone(), Fake::default());
+    let host = Host::start(dir.0.clone(), Fake::default(), Vec::new());
     (host, supervisor, receive)
 }
 

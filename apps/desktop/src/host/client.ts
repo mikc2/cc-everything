@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
+import { showIn } from "../i18n.ts";
 import { guarded } from "./guarded.ts";
 import { captionFeed } from "./feed.ts";
 import { type Action, type HostLine, oneOf, parseLine, parseLines, parseSnapshot, type Settings, type Snapshot } from "./snapshot.ts";
@@ -66,6 +67,10 @@ export function useSnapshot(): Snapshot | null {
       unlisten.then((stop) => stop()).catch((error: unknown) => report("unlisten", error));
     };
   }, []);
+  const language = snapshot?.uiLanguage;
+  useEffect(() => {
+    if (language) showIn(language);
+  }, [language]);
   return snapshot;
 }
 

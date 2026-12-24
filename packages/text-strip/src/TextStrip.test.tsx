@@ -12,6 +12,7 @@ const draw = (view: CaptionView, showTranslation = true, awaitTranslation = true
       awaitTranslation={awaitTranslation}
       textSize={23}
       translationLang="zh-Hant"
+      scrolledBackHeading={({ linesBack, newBelow }) => `${linesBack} back, ${newBelow} new`}
       returnHint="Down: return to live"
       showLag={showLag}
     />,
@@ -37,7 +38,7 @@ test("lag is shown per finished line, and only when asked for", () => {
 
 test("scrolled back shows both counts and a text hint, never a button", () => {
   const html = draw({ kind: "scrolledBack", lines: [line], linesBack: 1, newBelow: 3 });
-  expect(html).toContain("Scrolled back 1 line · 3 new below");
+  expect(html).toContain("1 back, 3 new");
   expect(html).toContain("Down: return to live");
   expect(html).not.toContain("<button");
 });

@@ -15,10 +15,12 @@ const good: Snapshot = {
     shortcuts: { toggleCaptions: "a", toggleStrip: "b", scrollBack: "c", returnLive: "d" },
     speechModel: "medium",
     showLag: false,
+    appLanguage: "system",
   },
   session: { running: true, stripVisible: true, developerOpen: false, notice: null },
   captions: { phase: "listening", silent: false, translator: null, problem: null },
   shortcutErrors: { scrollBack: "taken" },
+  uiLanguage: "en",
 };
 
 test("reads what the host sends", () => {
@@ -29,6 +31,7 @@ test.each([
   null,
   "snapshot",
   { ...good, revision: "1" },
+  { ...good, uiLanguage: "fr" },
   { ...good, settings: { ...good.settings, position: "left" } },
   { ...good, session: { ...good.session, notice: 4 } },
   { ...good, captions: { ...good.captions, phase: "hearing" } },

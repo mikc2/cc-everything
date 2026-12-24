@@ -1,7 +1,8 @@
 //! The one owner of settings and session state. Every change goes through here;
 //! windows and the tray only ever receive a `Snapshot`.
 
-use crate::captions::{Captions, Status};
+use crate::captions::{Captions, StatusView};
+use crate::i18n::{AppLanguage, Language, Text};
 use crate::settings::{self, Position, Settings, SpeechModel, Store};
 use crate::shortcuts::{Action, Registrar, Registration};
 use serde::{Deserialize, Serialize};
@@ -21,6 +22,7 @@ pub enum Change {
     Shortcut { action: Action, accelerator: String },
     SpeechModel(SpeechModel),
     ShowLag(bool),
+    AppLanguage(AppLanguage),
 }
 
 /// State that isn't saved.
@@ -44,14 +46,20 @@ pub struct Snapshot {
     pub settings: Settings,
     pub session: Session,
     /// How captioning is going.
-    pub captions: Status,
+    pub captions: StatusView,
     pub shortcut_errors: BTreeMap<Action, String>,
+    /// The language everything above is written in, and the windows use.
+    pub ui_language: Language,
 }
 
 pub struct Host<R> {
     store: Store,
     settings: Settings,
+    /// Without its notice, which is kept below and written out for each snapshot.
     session: Session,
+    notice: Option<Text>,
+    /// The Mac's preferred languages, as they were at launch.
+    preferred_languages: Vec<String>,
     shortcuts: Registration<R>,
     recording: bool,
     revision: u64,
@@ -60,7 +68,7 @@ pub struct Host<R> {
 
 impl<R: Registrar> Host<R> {
     /// Loads the settings and takes the shortcuts.
-    pub fn start(dir: PathBuf, registrar: R) -> Self {
+    pub fn start(dir: PathBuf, registrar: R, preferred_languages: Vec<String>) -> Self {
         let settings::Loaded {
             settings,
             store,
@@ -72,12 +80,14 @@ impl<R: Registrar> Host<R> {
             running: true,
             strip_visible: true,
             developer_open: false,
-            notice,
+            notice: None,
         };
         Host {
             store,
             settings,
             session,
+            notice,
+            preferred_languages,
             shortcuts,
             recording: false,
             revision: 0,
@@ -85,19 +95,35 @@ impl<R: Registrar> Host<R> {
         }
     }
 
+    /// The language of the app's own text now.
+    fn language(&self) -> Language {
+        self.settings
+            .app_language
+            .resolve(&self.preferred_languages)
+    }
+
     pub fn snapshot(&mut self) -> Snapshot {
         self.revision += 1;
+        let language = self.language();
         let mut session = self.session.clone();
-        session.notice = session
+        session.notice = self
             .notice
-            .or_else(|| self.store.standing_notice().map(str::to_owned));
+            .as_ref()
+            .or_else(|| self.store.standing_notice())
+            .map(|text| text.render(language));
         Snapshot {
             revision: self.revision,
             platform: std::env::consts::OS,
             settings: self.settings.clone(),
             session,
-            captions: self.captions.status().clone(),
-            shortcut_errors: self.shortcuts.errors(),
+            captions: self.captions.status().view(language),
+            shortcut_errors: self
+                .shortcuts
+                .errors()
+                .into_iter()
+                .map(|(action, text)| (action, text.render(language)))
+                .collect(),
+            ui_language: language,
         }
     }
 
@@ -136,6 +162,7 @@ impl<R: Registrar> Host<R> {
             Change::ClickThrough(on) => next.click_through = on,
             Change::SpeechModel(model) => next.speech_model = model,
             Change::ShowLag(on) => next.show_lag = on,
+            Change::AppLanguage(language) => next.app_language = language,
             Change::Shortcut {
                 action,
                 accelerator,
@@ -145,9 +172,9 @@ impl<R: Registrar> Host<R> {
         match kept {
             Ok(()) => {
                 self.settings = next;
-                self.session.notice = None;
+                self.notice = None;
             }
-            Err(problem) => self.session.notice = Some(problem),
+            Err(problem) => self.notice = Some(problem),
         }
     }
 
@@ -155,7 +182,7 @@ impl<R: Registrar> Host<R> {
         let Host {
             store,
             settings,
-            session,
+            notice,
             shortcuts,
             ..
         } = self;
@@ -167,7 +194,7 @@ impl<R: Registrar> Host<R> {
             };
             store.save(&next)?;
             *settings = next;
-            session.notice = None;
+            *notice = None;
             Ok(())
         });
     }
@@ -218,6 +245,10 @@ mod tests {
     use crate::settings::tests::TempDir;
     use crate::shortcuts::tests::{Fake, taken};
 
+    fn start(dir: &TempDir) -> Host<Fake> {
+        Host::start(dir.0.clone(), Fake::default(), Vec::new())
+    }
+
     fn change(json: &str) -> Change {
         serde_json::from_str(json).unwrap()
     }
@@ -225,10 +256,10 @@ mod tests {
     #[test]
     fn a_change_is_saved_and_survives_a_restart() {
         let dir = TempDir::new();
-        let mut host = Host::start(dir.0.clone(), Fake::default());
+        let mut host = start(&dir);
         host.change(change(r#"{"kind":"linesHeld","value":5}"#));
         host.change(change(r#"{"kind":"shortcut","value":{"action":"scrollBack","accelerator":"control+alt+KeyK"}}"#));
-        let again = Host::start(dir.0.clone(), Fake::default());
+        let again = start(&dir);
         assert_eq!(again.settings().lines_held, 5);
         assert_eq!(again.settings().shortcuts.scroll_back, "control+alt+KeyK");
     }
@@ -236,7 +267,7 @@ mod tests {
     #[test]
     fn a_bad_value_is_refused_with_a_reason() {
         let dir = TempDir::new();
-        let mut host = Host::start(dir.0.clone(), Fake::default());
+        let mut host = start(&dir);
         host.change(Change::TextSize(200));
         let snapshot = host.snapshot();
         assert_eq!(snapshot.settings.text_size, Settings::default().text_size);
@@ -246,7 +277,7 @@ mod tests {
     #[test]
     fn a_taken_shortcut_is_reported_and_not_saved() {
         let dir = TempDir::new();
-        let mut host = Host::start(dir.0.clone(), taken(&["control+alt+KeyK"]));
+        let mut host = Host::start(dir.0.clone(), taken(&["control+alt+KeyK"]), Vec::new());
         host.change(Change::Shortcut {
             action: Action::ReturnLive,
             accelerator: "control+alt+KeyK".into(),
@@ -259,7 +290,7 @@ mod tests {
     #[test]
     fn closing_settings_ends_developer_mode_and_recording() {
         let dir = TempDir::new();
-        let mut host = Host::start(dir.0.clone(), Fake::default());
+        let mut host = start(&dir);
         host.open_settings(true);
         host.set_recording(true);
         assert!(host.recording());
@@ -291,7 +322,7 @@ mod tests {
     #[test]
     fn a_failed_save_is_reported_until_something_saves() {
         let dir = TempDir::new();
-        let mut host = Host::start(dir.0.clone(), Fake::default());
+        let mut host = start(&dir);
         block_saving(&dir);
         host.change(Change::LinesHeld(5));
         let snapshot = host.snapshot();
@@ -314,7 +345,7 @@ mod tests {
     #[test]
     fn a_refused_shortcut_is_forgotten_once_it_is_old_news() {
         let dir = TempDir::new();
-        let mut host = Host::start(dir.0.clone(), Fake::default());
+        let mut host = start(&dir);
         let forget: [fn(&mut Host<Fake>); 3] = [
             |host| host.set_recording(true),
             |host| host.open_settings(false),
@@ -338,7 +369,7 @@ mod tests {
         let path = dir.0.join(settings::FILE_NAME);
         std::fs::write(&path, r#"{"linesHeld":5}"#).unwrap();
         set_mode(&path, 0o000);
-        let mut host = Host::start(dir.0.clone(), Fake::default());
+        let mut host = start(&dir);
         host.change(Change::Translation(false));
         set_mode(&path, 0o600);
 
@@ -354,7 +385,7 @@ mod tests {
     #[test]
     fn the_strip_shows_only_while_captions_run_and_it_is_not_hidden() {
         let dir = TempDir::new();
-        let mut host = Host::start(dir.0.clone(), Fake::default());
+        let mut host = start(&dir);
         assert!(host.strip_shown());
         host.toggle_captions();
         assert!(!host.strip_shown());
@@ -368,7 +399,7 @@ mod tests {
     #[test]
     fn a_helper_is_wanted_only_while_captions_run() {
         let dir = TempDir::new();
-        let mut host = Host::start(dir.0.clone(), Fake::default());
+        let mut host = start(&dir);
         assert_eq!(host.wanted_model(), Some(SpeechModel::Medium));
         host.change(Change::SpeechModel(SpeechModel::Small));
         assert_eq!(host.wanted_model(), Some(SpeechModel::Small));
@@ -382,7 +413,47 @@ mod tests {
     #[test]
     fn snapshots_are_numbered_upwards() {
         let dir = TempDir::new();
-        let mut host = Host::start(dir.0.clone(), Fake::default());
+        let mut host = start(&dir);
         assert!(host.snapshot().revision < host.snapshot().revision);
+    }
+
+    /// The catalogue's text stands in for one that would be translated, so this
+    /// checks that nothing is written out before the snapshot.
+    #[test]
+    fn what_is_kept_is_written_out_in_the_language_of_the_snapshot() {
+        let dir = TempDir::new();
+        let mut host = Host::start(dir.0.clone(), taken(&["control+alt+KeyK"]), Vec::new());
+        host.change(Change::Shortcut {
+            action: Action::ReturnLive,
+            accelerator: "control+alt+KeyK".into(),
+        });
+        host.change(Change::TextSize(200));
+        let run = host.captions_mut().begin();
+        host.captions_mut().ended(run);
+        let before = host.snapshot();
+        assert_eq!(before.ui_language, Language::English);
+        assert!(before.session.notice.unwrap().starts_with("Text size must"));
+        assert!(before.shortcut_errors[&Action::ReturnLive].contains("old one is kept"));
+        assert!(
+            before
+                .captions
+                .problem
+                .unwrap()
+                .contains("stopped unexpectedly")
+        );
+    }
+
+    #[test]
+    fn the_app_language_follows_the_setting_and_the_mac() {
+        let dir = TempDir::new();
+        let mac = vec!["zh-Hant-TW".to_owned()];
+        let mut host = Host::start(dir.0.clone(), Fake::default(), mac);
+        assert_eq!(host.snapshot().ui_language, Language::TraditionalChinese);
+        host.change(change(r#"{"kind":"appLanguage","value":"zh-Hans"}"#));
+        assert_eq!(host.snapshot().ui_language, Language::SimplifiedChinese);
+        host.change(change(r#"{"kind":"appLanguage","value":"en"}"#));
+        assert_eq!(host.snapshot().ui_language, Language::English);
+        // Changing it says nothing to the helper.
+        assert_eq!(host.wanted_model(), Some(SpeechModel::Medium));
     }
 }
