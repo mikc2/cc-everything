@@ -17,7 +17,9 @@
     "lint:rust": "bun run build:helper && cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --all --check && cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml -p cc-everything -p cc-overlay-shell --all-targets -- -D warnings",
     "lint:swift": "if [ -d spike ]; then swift format lint --strict --recursive spike/Sources; else echo \"lint:swift skipped, no spike/ yet\"; fi",
     "test": "bun test && bun run test:rust",
-    "test:rust": "bun run build:helper && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml -p cc-everything -p cc-overlay-shell"
+    "test:rust": "bun run build:helper && cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml -p cc-everything -p cc-overlay-shell",
+    "clean": "cargo clean --manifest-path apps/desktop/src-tauri/Cargo.toml --profile dev && swift package --package-path spike clean",
+    "clean:all": "cargo clean --manifest-path apps/desktop/src-tauri/Cargo.toml && swift package --package-path spike clean && rm -rf apps/desktop/dist"
   },
   "devDependencies": {
     "@types/bun": "^1.5.0"
