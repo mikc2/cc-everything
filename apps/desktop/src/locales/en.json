@@ -73,5 +73,12 @@
   "shortcut.registerFailed": "Couldn't register this shortcut. Choose another. ({{error}})",
   "shortcut.rebindFailed": "Couldn't register that shortcut, so the old one is kept. ({{error}})",
   "captions.helperStopped": "The speech helper stopped unexpectedly.",
-  "captions.helperNotStarted": "The speech helper couldn't start. ({{error}})"
+  "captions.helperNotStarted": "The speech helper couldn't start. ({{error}})",
+  "helperError.modelLoad": "The speech model could not be loaded.",
+  "helperError.modelNoSpace": "There is not enough free disk space for the speech model.",
+  "helperError.modelDownload": "The speech model could not be downloaded.",
+  "helperError.modelOffline": "The speech model could not be downloaded because this Mac is offline.",
+  "helperError.modelSave": "The speech model could not be saved on this Mac.",
+  "helperError.modelNetwork": "The speech model could not be downloaded. Check the internet connection.",
+  "helperError.speechFailing": "Speech recognition keeps failing."
 }

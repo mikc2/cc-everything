@@ -136,6 +136,13 @@ keys! {
     ShortcutRebindFailed => "shortcut.rebindFailed",
     HelperStopped => "captions.helperStopped",
     HelperNotStarted => "captions.helperNotStarted",
+    ModelLoad => "helperError.modelLoad",
+    ModelNoSpace => "helperError.modelNoSpace",
+    ModelDownload => "helperError.modelDownload",
+    ModelOffline => "helperError.modelOffline",
+    ModelSave => "helperError.modelSave",
+    ModelNetwork => "helperError.modelNetwork",
+    SpeechFailing => "helperError.speechFailing",
 }
 
 /// Text for the user, kept as a key and its values until it is drawn, so that it

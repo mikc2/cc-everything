@@ -37,8 +37,27 @@ pub enum Message {
         state: Audio,
     },
     Error {
+        /// Which error it is, for those the app has its own words for.
+        #[serde(default)]
+        code: Option<String>,
         message: String,
     },
+}
+
+/// The helper's error in the app's words, or else its own. The codes are
+/// `ErrorCode` in `HelperMessage.swift`.
+fn helper_error(code: Option<&str>, message: String) -> Text {
+    let key = match code {
+        Some("modelLoad") => Key::ModelLoad,
+        Some("modelNoSpace") => Key::ModelNoSpace,
+        Some("modelDownload") => Key::ModelDownload,
+        Some("modelOffline") => Key::ModelOffline,
+        Some("modelSave") => Key::ModelSave,
+        Some("modelNetwork") => Key::ModelNetwork,
+        Some("speechFailing") => Key::SpeechFailing,
+        _ => return Text::Raw(message),
+    };
+    key.into()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -203,13 +222,14 @@ impl Captions {
             Message::Audio { state } => {
                 self.change(|status| status.silent = state == Audio::Silent)
             }
-            Message::Error { message } => {
+            Message::Error { code, message } => {
                 self.errors += 1;
                 // Before listening, an error is why the helper is about to go.
                 if self.status.phase == Phase::Listening && self.errors < ERRORS_ALLOWED {
                     return Update::default();
                 }
-                self.change(|status| status.problem = Some(Text::raw(message)))
+                let problem = helper_error(code.as_deref(), message);
+                self.change(|status| status.problem = Some(problem))
             }
         }
     }
@@ -413,6 +433,25 @@ mod tests {
     }
 
     #[test]
+    fn a_known_error_is_said_in_the_apps_words_and_an_unknown_one_as_it_came() {
+        let problem = |json: &str| {
+            let mut captions = Captions::default();
+            let run = captions.begin();
+            captions.receive(run, message(json));
+            captions.status().problem.clone().unwrap()
+        };
+        let known = problem(r#"{"event":"error","code":"modelOffline","message":"log only"}"#);
+        assert_eq!(known, Text::from(Key::ModelOffline));
+        assert!(known.render(Language::English).contains("offline"));
+        for unknown in [
+            r#"{"event":"error","code":"newInALaterHelper","message":"As it came."}"#,
+            r#"{"event":"error","message":"As it came."}"#,
+        ] {
+            assert_eq!(problem(unknown), Text::raw("As it came."), "{unknown}");
+        }
+    }
+
+    #[test]
     fn a_line_grows_ends_and_gets_its_translation() {
         let mut captions = Captions::default();
         let run = captions.begin();
@@ -511,6 +550,7 @@ mod tests {
         captions.receive(
             run,
             Message::Error {
+                code: None,
                 message: "no tap".into(),
             },
         );
@@ -528,6 +568,7 @@ mod tests {
         };
         captions.receive(run, listening);
         let error = Message::Error {
+            code: None,
             message: "It keeps failing.".into(),
         };
         // Errors with captions between them are not worth a word.
