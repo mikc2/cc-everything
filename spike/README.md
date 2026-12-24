@@ -16,7 +16,7 @@ each finished line into Traditional Chinese. Needs macOS 14.2 or later.
 | `--model tiny\|small\|medium` | Default `medium`. Downloaded to `~/Library/Caches` on first use. |
 | `--seconds N` | Stop after N seconds. Ctrl-C also stops cleanly. |
 | `--translate apple\|opus` | Also print Traditional Chinese for each `FINAL` line. |
-| `--to <code>` | With `--translate`. `zh-Hant` (default), `zh-Hans`, `ja`, `ko`, `es`, `fr`, `de`, `it` or `pt`; all but `zh-Hant` work with `apple` only. |
+| `--to zh-Hant\|ja` | With `--translate`. Default `zh-Hant`; `ja` works with `apple` only. |
 | `--compare t.txt` | Run both translators over a saved transcript and print a report. No audio. |
 
 Each line shows the start and end of the line in seconds since capture began, then `...` for
