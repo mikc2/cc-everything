@@ -213,12 +213,20 @@ fn fill(template: &str, value: impl Fn(&str) -> Option<String>) -> String {
 
 type Strings = HashMap<String, String>;
 
-fn strings(_language: Language) -> &'static Strings {
+fn strings(language: Language) -> &'static Strings {
     static ENGLISH: OnceLock<Strings> = OnceLock::new();
-    ENGLISH.get_or_init(|| {
-        serde_json::from_str(include_str!("../../src/locales/en.json"))
-            .expect("a locale file is a flat JSON object")
-    })
+    static TRADITIONAL: OnceLock<Strings> = OnceLock::new();
+    static SIMPLIFIED: OnceLock<Strings> = OnceLock::new();
+    let (cell, json) = match language {
+        Language::English => (&ENGLISH, include_str!("../../src/locales/en.json")),
+        Language::TraditionalChinese => {
+            (&TRADITIONAL, include_str!("../../src/locales/zh-Hant.json"))
+        }
+        Language::SimplifiedChinese => {
+            (&SIMPLIFIED, include_str!("../../src/locales/zh-Hans.json"))
+        }
+    };
+    cell.get_or_init(|| serde_json::from_str(json).expect("a locale file is a flat JSON object"))
 }
 
 /// English stands in for a language that lacks the key, and the key for both.
@@ -276,13 +284,19 @@ mod tests {
     }
 
     #[test]
-    fn every_key_the_host_uses_is_in_the_english_file() {
-        for key in Key::ALL {
-            assert!(
-                strings(Language::English).contains_key(key.name()),
-                "{}",
-                key.name()
-            );
+    fn every_key_the_host_uses_is_in_every_file() {
+        for language in [
+            Language::English,
+            Language::TraditionalChinese,
+            Language::SimplifiedChinese,
+        ] {
+            for key in Key::ALL {
+                assert!(
+                    strings(language).contains_key(key.name()),
+                    "{language:?} {}",
+                    key.name()
+                );
+            }
         }
     }
 
@@ -296,6 +310,11 @@ mod tests {
         assert_eq!(
             text.render(Language::English),
             "Text size must be from 16 to 30, not {{min}}."
+        );
+        // The name inside is in the same language as the sentence around it.
+        assert_eq!(
+            text.render(Language::TraditionalChinese),
+            "「文字大小」必須介於 16 到 30 之間，不能是 {{min}}。"
         );
         assert_eq!(fill("{{gone}} and {{", |_| None), "{{gone}} and {{");
     }

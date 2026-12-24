@@ -33,6 +33,7 @@
   "settings.background": "Background strength",
   "settings.attention": "Needs attention",
   "settings.openSystemSettings": "Open System Settings",
+  "settings.languages": "Languages",
   "settings.captions": "Captions",
   "settings.translation": "Show Traditional Chinese",
   "settings.strip": "Caption strip",

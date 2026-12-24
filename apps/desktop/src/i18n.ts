@@ -3,13 +3,15 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import en from "./locales/en.json";
+import zhHans from "./locales/zh-Hans.json";
+import zhHant from "./locales/zh-Hant.json";
 
-export const uiLanguages = ["en"] as const;
+export const uiLanguages = ["en", "zh-Hant", "zh-Hans"] as const;
 export type UiLanguage = (typeof uiLanguages)[number];
 
 // Keys are flat ("menu.quit"), and React already escapes what it draws.
 i18n.use(initReactI18next).init({
-  resources: { en: { translation: en } },
+  resources: { en: { translation: en }, "zh-Hant": { translation: zhHant }, "zh-Hans": { translation: zhHans } },
   lng: "en",
   fallbackLng: "en",
   keySeparator: false,

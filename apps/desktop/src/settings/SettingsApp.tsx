@@ -1,12 +1,14 @@
 import { useTranslation } from "react-i18next";
 import { changeSetting, openSystemSettings, useSnapshot } from "../host/client.ts";
-import { positions, speechModels } from "../host/snapshot.ts";
+import { appLanguages, positions, speechModels } from "../host/snapshot.ts";
 import { statusNotes } from "../strip/notes.ts";
 import { CheckRow, Group, RadioGroup, RangeRow, SelectRow } from "./controls.tsx";
 import { ShortcutRows } from "./ShortcutRows.tsx";
 
 const lineCounts = ["2", "3", "4", "5", "6"].map((count) => ({ value: count, label: count }));
 const positionKeys = { bottom: "settings.positionBottom", top: "settings.positionTop" } as const;
+// Each language is named in its own script, so it can be found from any of them.
+const languageNames = { en: "English", "zh-Hant": "繁體中文", "zh-Hans": "简体中文" };
 // The developer section stays in English.
 const speechLabels = {
   tiny: { label: "Moonshine tiny", note: "fastest" },
@@ -43,6 +45,17 @@ export default function SettingsApp() {
           ))}
         </Group>
       )}
+      <Group title={t("settings.languages")}>
+        <SelectRow
+          label={t("settings.appLanguage")}
+          value={settings.appLanguage}
+          options={appLanguages.map((value) => ({
+            value,
+            label: value === "system" ? t("settings.systemLanguage") : languageNames[value],
+          }))}
+          onChange={(value) => changeSetting({ kind: "appLanguage", value })}
+        />
+      </Group>
       <Group title={t("settings.captions")}>
         <CheckRow
           label={t("settings.translation")}

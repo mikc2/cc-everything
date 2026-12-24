@@ -417,8 +417,6 @@ mod tests {
         assert!(host.snapshot().revision < host.snapshot().revision);
     }
 
-    /// The catalogue's text stands in for one that would be translated, so this
-    /// checks that nothing is written out before the snapshot.
     #[test]
     fn what_is_kept_is_written_out_in_the_language_of_the_snapshot() {
         let dir = TempDir::new();
@@ -441,6 +439,12 @@ mod tests {
                 .unwrap()
                 .contains("stopped unexpectedly")
         );
+
+        // What was said before the switch is in the new language after it.
+        host.change(change(r#"{"kind":"appLanguage","value":"zh-Hant"}"#));
+        let after = host.snapshot();
+        assert!(after.shortcut_errors[&Action::ReturnLive].contains("保留原本"));
+        assert!(after.captions.problem.unwrap().contains("意外停止"));
     }
 
     #[test]

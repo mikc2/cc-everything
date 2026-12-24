@@ -6,6 +6,11 @@
   },
   "bundle": {
     "externalBin": ["binaries/cc-helper"],
+    "resources": {
+      "infoplist/en.lproj": "en.lproj",
+      "infoplist/zh-Hant.lproj": "zh-Hant.lproj",
+      "infoplist/zh-Hans.lproj": "zh-Hans.lproj"
+    },
     "macOS": {
       "minimumSystemVersion": "26.0",
       "signingIdentity": "-",
