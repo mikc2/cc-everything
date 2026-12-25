@@ -1,5 +1,7 @@
 # CC Everything
 
+English | [繁體中文](README.zh-Hant.md)
+
 Live captions in a strip at the bottom of the screen for anything playing on the computer, for people who can't keep up with fast speech.
 
 > Early stage: there is no packaged release yet. The app captions whatever the Mac is playing, calls included, and translates each finished line into your language (Traditional Chinese unless you choose another). Sound and text stay on the Mac.
@@ -14,13 +16,17 @@ The strip keeps the last 3 lines on screen (you can choose 2 to 6), so you have 
 
 Settings cover the number of lines, text size, caption alignment (left, center or right, centered at first), the spoken language, your language, translation on or off, where the strip sits, how strong its background is, whether clicks pass through it, clearing old captions or hiding the strip after a quiet spell, and the shortcuts.
 
-<img src="images/settings.png" alt="The Settings window with Captions, Caption strip and Shortcuts sections" width="480">
+<img src="images/settings.png" alt="The Settings window with Languages, Captions, Caption strip and Shortcuts sections" width="480">
 
 The pictures are the app's own interface drawn in a browser, with made-up captions and translations. Controls look slightly different in the app.
 
 ## Using it
 
 Start or stop, show or hide, Settings and Quit are in the "CC" menu bar menu. Shortcuts: Option-Command-C (start or stop), Option-Command-H (show or hide), Option-Command-Up (scroll back), Option-Command-Down (return to live).
+
+The app's own menus and Settings can be in English, Traditional Chinese or Simplified Chinese.
+
+Fast speech can make very long lines. **Caption style** in Settings has a trial choice, short pieces, which cuts long English lines while they are being spoken and keeps the English only on the newest finished piece. Whole lines is the default.
 
 macOS asks for permission to record system audio the first time captions start. Without it the strip says it hears nothing.
 
@@ -38,6 +44,8 @@ Your language can be Traditional Chinese, Simplified Chinese, Japanese, Korean, 
 ## Start the app
 
 ```
+git clone https://github.com/mikc2/cc-everything.git
+cd cc-everything
 bun install
 bun run tauri dev
 ```
@@ -55,3 +63,24 @@ The first start takes longer while Rust compiles. Press Ctrl+C to stop. The app 
 | `bun run build:helper` | Build the speech helper for the app (dev, build, test and lint do this) |
 | `bun run test:helper` | Run the real helper on a sound file; needs the medium English and small Japanese models (downloaded on first use) and the language packs |
 | `bun run lint` | Rust and Swift checks (run `bun run build` first on a fresh clone) |
+| `swift test --package-path spike` | Swift tests |
+| `bun run clean` | Delete the debug build files (`clean:all` deletes the release ones too) |
+
+## How it is laid out
+
+| Folder | What is in it |
+| --- | --- |
+| `apps/desktop` | The Tauri app: the strip, the menu bar menu and Settings, with the Rust host in `src-tauri` |
+| `packages/text-strip` | The caption lines and scroll-back, as a React component |
+| `packages/overlay-shell` | The see-through, always-on-top window, in Rust |
+| `spike` | The Swift helper that hears the Mac's audio, captions and translates it, and command-line tools for trying those |
+
+## License
+
+The code in this repository is under the [MIT License](LICENSE).
+
+The license does not cover what the app uses but this repository does not contain:
+
+- Speech models are downloaded on first use from [Moonshine](https://github.com/moonshine-ai/moonshine), which releases the streaming English and Japanese models used here under the MIT License.
+- Translation in the app is Apple's, part of macOS.
+- `spike/translator` can fetch an Opus-MT model for command-line trials. The app does not use it, and the model has its own terms.
