@@ -11,6 +11,8 @@ const good: Snapshot = {
     textSize: 23,
     textAlign: "left",
     captionStyle: "lines",
+    autoClear: "off",
+    autoHide: "30",
     position: "bottom",
     background: 84,
     clickThrough: true,
@@ -42,6 +44,8 @@ test.each([
   { ...good, captions: { ...good.captions, phase: "hearing" } },
   { ...good, captions: { ...good.captions, translator: "opus" } },
   { ...good, settings: { ...good.settings, spokenLanguage: "ko" } },
+  { ...good, settings: { ...good.settings, autoClear: 5 } },
+  { ...good, settings: { ...good.settings, autoHide: "7" } },
 ])("refuses %p", (bad) => {
   expect(() => parseSnapshot(bad)).toThrow("unreadable");
 });

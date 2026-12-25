@@ -153,3 +153,82 @@ describe("past the history limit", () => {
     expect(captionsReducer(full, { kind, id: "1", text: "late" })).toBe(full);
   });
 });
+
+describe("after a clear", () => {
+  const clear: CaptionEvent = { kind: "clear" };
+  const cleared = run([...finals(1, 6), clear]);
+
+  test("the live view is empty and history is kept", () => {
+    expect(shown(cleared)).toEqual([]);
+    expect(cleared.lines).toHaveLength(6);
+  });
+
+  test("new speech starts fresh, without the old lines", () => {
+    expect(shown(run(finals(7, 8), cleared))).toEqual(["7", "8"]);
+  });
+
+  test("a late translation does not bring the old lines back", () => {
+    expect(shown(run([{ kind: "translation", id: "6", text: "六" }], cleared))).toEqual([]);
+  });
+
+  test("the first press brings back the last lines and the next one scrolls", () => {
+    const first = run(back(1), cleared);
+    expect(shown(first)).toEqual(["4", "5", "6"]);
+    expect(captionView(first, 3)).toMatchObject({ kind: "scrolledBack", linesBack: 0, newBelow: 0 });
+    expect(shown(run(back(1), first))).toEqual(["3", "4", "5"]);
+  });
+
+  test("the first press works with fewer lines than are held", () => {
+    const short = run([...finals(1, 2), clear]);
+    expect(shown(run(back(1), short))).toEqual(["1", "2"]);
+    expect(shown(run(back(2), short))).toEqual(["1", "2"]);
+  });
+
+  test("the first press also brings them back above newer speech", () => {
+    const newer = run(finals(7, 7), cleared);
+    expect(shown(run(back(1), newer))).toEqual(["5", "6", "7"]);
+  });
+
+  test("once newer lines fill the view a press scrolls as usual", () => {
+    const filled = run(finals(7, 9), cleared);
+    expect(shown(run(back(1), filled))).toEqual(["6", "7", "8"]);
+  });
+
+  test("returning to live leaves them cleared", () => {
+    expect(shown(run([...back(1), { kind: "returnToLive" }], cleared))).toEqual([]);
+  });
+
+  test("a line still being said is not cleared", () => {
+    const growing = run([...finals(1, 2), { kind: "partial", id: "3", text: "so" }]);
+    expect(captionsReducer(growing, clear)).toBe(growing);
+  });
+
+  test("a scrolled-back reader is not cleared", () => {
+    const scrolled = run([...finals(1, 6), ...back(1)]);
+    expect(captionsReducer(scrolled, clear)).toBe(scrolled);
+  });
+
+  test("removing the marked line moves the mark to the line above", () => {
+    const state = run([{ kind: "remove", id: "6" }], cleared);
+    expect(state.clearedId).toBe("5");
+    expect(shown(state)).toEqual([]);
+  });
+
+  test("removing the only cleared line leaves newer lines showing", () => {
+    const state = run([...finals(1, 1), clear, ...finals(2, 3), { kind: "remove", id: "1" }]);
+    expect(state.clearedId).toBeNull();
+    expect(shown(state)).toEqual(["2", "3"]);
+  });
+
+  test("trimming the marked line leaves newer lines showing", () => {
+    const state = run([...finals(1, 1), clear, ...finals(2, HISTORY_LIMIT + 1)]);
+    expect(state.lines[0]?.id).toBe("2");
+    expect(shown(state, 2)).toEqual([`${HISTORY_LIMIT}`, `${HISTORY_LIMIT + 1}`]);
+  });
+
+  test("short pieces start fresh too, with the growing one on top", () => {
+    const growing = run([{ kind: "partial", id: "7", text: "so" }], cleared);
+    expect(captionView(growing, 4, true).lines.map((line) => line.id)).toEqual(["7"]);
+    expect(captionView(run(back(1, 4), growing), 4, true).lines.map((line) => line.id)).toEqual(["4", "5", "6", "7"]);
+  });
+});

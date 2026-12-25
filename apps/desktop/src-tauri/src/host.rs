@@ -5,8 +5,8 @@ use crate::captions::{Captions, StatusView};
 use crate::helper::Wanted;
 use crate::i18n::{AppLanguage, Language, Text};
 use crate::settings::{
-    self, CaptionStyle, NativeLanguage, Position, Settings, SpeechModel, SpokenLanguage, Store,
-    TextAlign,
+    self, CaptionStyle, NativeLanguage, Position, QuietSpell, Settings, SpeechModel,
+    SpokenLanguage, Store, TextAlign,
 };
 use crate::shortcuts::{Action, Registrar, Registration};
 use serde::{Deserialize, Serialize};
@@ -22,6 +22,8 @@ pub enum Change {
     TextSize(u8),
     TextAlign(TextAlign),
     CaptionStyle(CaptionStyle),
+    AutoClear(QuietSpell),
+    AutoHide(QuietSpell),
     Position(Position),
     Background(u8),
     ClickThrough(bool),
@@ -70,6 +72,9 @@ pub struct Host<R> {
     preferred_languages: Vec<String>,
     shortcuts: Registration<R>,
     recording: bool,
+    /// The strip has hidden itself after a quiet spell, as it last reported.
+    /// Not the user's choice, which is `strip_visible`.
+    asleep: bool,
     revision: u64,
     captions: Captions,
 }
@@ -100,6 +105,7 @@ impl<R: Registrar> Host<R> {
             preferred_languages,
             shortcuts,
             recording: false,
+            asleep: false,
             revision: 0,
             captions: Captions::default(),
         }
@@ -181,6 +187,8 @@ impl<R: Registrar> Host<R> {
             Change::TextSize(size) => next.text_size = size,
             Change::TextAlign(align) => next.text_align = align,
             Change::CaptionStyle(style) => next.caption_style = style,
+            Change::AutoClear(spell) => next.auto_clear = spell,
+            Change::AutoHide(spell) => next.auto_hide = spell,
             Change::Position(position) => next.position = position,
             Change::Background(percent) => next.background = percent,
             Change::ClickThrough(on) => next.click_through = on,
@@ -229,8 +237,25 @@ impl<R: Registrar> Host<R> {
         self.session.running = !self.session.running;
     }
 
-    pub fn toggle_strip(&mut self) {
+    /// Shows or hides the strip. A strip asleep looks hidden, so the press
+    /// only wakes it, and says so for the strip to be told.
+    pub fn toggle_strip(&mut self) -> bool {
+        if self.asleep && self.strip_shown() {
+            self.asleep = false;
+            return true;
+        }
         self.session.strip_visible = !self.session.strip_visible;
+        false
+    }
+
+    pub fn set_strip_asleep(&mut self, asleep: bool) {
+        self.asleep = asleep;
+    }
+
+    /// Whether clicks go to what is under the strip. One drawing nothing must
+    /// not block them, whatever the setting.
+    pub fn strip_passes_clicks(&self) -> bool {
+        self.settings.click_through || self.asleep
     }
 
     /// The Settings window is recording a shortcut, so ours must not fire.
@@ -420,6 +445,66 @@ mod tests {
         assert!(!host.strip_shown());
         host.toggle_captions();
         assert!(!host.strip_shown());
+    }
+
+    #[test]
+    fn a_sleeping_strip_passes_clicks_through_whatever_the_setting() {
+        let dir = TempDir::new();
+        let mut host = start(&dir);
+        host.change(Change::ClickThrough(false));
+        assert!(!host.strip_passes_clicks());
+        host.set_strip_asleep(true);
+        assert!(host.strip_passes_clicks());
+        host.set_strip_asleep(false);
+        assert!(!host.strip_passes_clicks());
+    }
+
+    #[test]
+    fn showing_or_hiding_a_sleeping_strip_wakes_it_first() {
+        let dir = TempDir::new();
+        let mut host = start(&dir);
+        host.change(Change::ClickThrough(false));
+        host.set_strip_asleep(true);
+        assert!(host.toggle_strip(), "woken");
+        assert!(host.strip_shown());
+        assert!(!host.strip_passes_clicks());
+        assert!(!host.toggle_strip(), "hidden by the next press");
+        assert!(!host.strip_shown());
+    }
+
+    #[test]
+    fn a_strip_off_screen_is_shown_even_if_it_was_asleep() {
+        let dir = TempDir::new();
+        let mut host = start(&dir);
+        host.toggle_strip();
+        host.set_strip_asleep(true);
+        assert!(!host.toggle_strip());
+        assert!(host.strip_shown());
+    }
+
+    #[test]
+    fn saved_quiet_spells_reach_the_windows_from_the_start() {
+        let dir = TempDir::new();
+        std::fs::write(
+            dir.0.join(settings::FILE_NAME),
+            r#"{"autoClear":"10","autoHide":"60"}"#,
+        )
+        .unwrap();
+        let settings = start(&dir).snapshot().settings;
+        assert_eq!(settings.auto_clear, QuietSpell::Ten);
+        assert_eq!(settings.auto_hide, QuietSpell::Sixty);
+    }
+
+    #[test]
+    fn a_new_quiet_spell_is_saved_and_says_nothing_to_the_helper() {
+        let dir = TempDir::new();
+        let mut host = start(&dir);
+        let before = host.wanted();
+        host.change(change(r#"{"kind":"autoClear","value":"5"}"#));
+        host.change(change(r#"{"kind":"autoHide","value":"30"}"#));
+        assert_eq!(host.wanted(), before);
+        assert_eq!(start(&dir).settings().auto_clear, QuietSpell::Five);
+        assert_eq!(start(&dir).settings().auto_hide, QuietSpell::Thirty);
     }
 
     #[test]

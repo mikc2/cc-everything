@@ -11,6 +11,9 @@ export type Action = (typeof actions)[number];
 export const positions = ["bottom", "top"] as const;
 export const textAligns = ["left", "center", "right"] as const;
 export const captionStyles = ["lines", "pieces"] as const;
+/** How long a quiet spell is, in seconds. */
+export const quietSpells = ["off", "5", "10", "30", "60"] as const;
+export type QuietSpell = (typeof quietSpells)[number];
 export const speechModels = ["tiny", "small", "medium"] as const;
 export const appLanguages = ["system", "en", "zh-Hant", "zh-Hans"] as const;
 /** The languages that can be heard, chosen by hand. */
@@ -50,6 +53,10 @@ export interface Settings {
   textSize: number;
   textAlign: (typeof textAligns)[number];
   captionStyle: (typeof captionStyles)[number];
+  /** The quiet spell after which old captions clear. */
+  autoClear: QuietSpell;
+  /** The quiet spell after which the whole strip hides. */
+  autoHide: QuietSpell;
   position: (typeof positions)[number];
   background: number;
   clickThrough: boolean;
@@ -104,6 +111,8 @@ export function parseSnapshot(input: unknown): Snapshot {
       textSize: number(settings.textSize, "textSize"),
       textAlign: oneOf(textAligns, settings.textAlign, "textAlign"),
       captionStyle: oneOf(captionStyles, settings.captionStyle, "captionStyle"),
+      autoClear: oneOf(quietSpells, settings.autoClear, "autoClear"),
+      autoHide: oneOf(quietSpells, settings.autoHide, "autoHide"),
       position: oneOf(positions, settings.position, "position"),
       background: number(settings.background, "background"),
       clickThrough: flag(settings.clickThrough, "clickThrough"),

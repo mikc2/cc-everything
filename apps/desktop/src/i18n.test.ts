@@ -8,6 +8,8 @@ test("the scrolled-back heading counts one line and several", () => {
   const t = i18n.getFixedT("en");
   expect(t("strip.scrolledBack", { count: 1, newBelow: 3 })).toBe("Scrolled back 1 line · 3 new below");
   expect(t("strip.scrolledBack", { count: 2, newBelow: 0 })).toBe("Scrolled back 2 lines · 0 new below");
+  // Cleared lines brought back are not above the ones last shown.
+  expect(t("strip.scrolledBack", { count: 0, newBelow: 0 })).toBe("Last lines · 0 new below");
 });
 
 test("values with quotes and slashes are not escaped", () => {
@@ -31,4 +33,5 @@ test.each([
 
 test("Chinese counts one line with its only plural form", () => {
   expect(i18n.getFixedT("zh-Hant")("strip.scrolledBack", { count: 1, newBelow: 3 })).toBe("往回 1 行 · 下方有 3 行新字幕");
+  expect(i18n.getFixedT("zh-Hant")("strip.scrolledBack", { count: 0, newBelow: 3 })).toBe("最後幾行 · 下方有 3 行新字幕");
 });
