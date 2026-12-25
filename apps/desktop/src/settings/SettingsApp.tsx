@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { changeSetting, openSystemSettings, useSnapshot } from "../host/client.ts";
-import { appLanguages, nativeLanguages, ownNames, positions, speechModels, spokenLanguages, textAligns, translates } from "../host/snapshot.ts";
+import { appLanguages, captionStyles, cutsIntoPieces, nativeLanguages, ownNames, positions, speechModels, spokenLanguages, textAligns, translates } from "../host/snapshot.ts";
 import { statusNotes } from "../strip/notes.ts";
 import { CheckRow, Group, RadioGroup, RangeRow, SelectRow } from "./controls.tsx";
 import { ShortcutRows } from "./ShortcutRows.tsx";
@@ -8,6 +8,7 @@ import { ShortcutRows } from "./ShortcutRows.tsx";
 const lineCounts = ["2", "3", "4", "5", "6"].map((count) => ({ value: count, label: count }));
 const positionKeys = { bottom: "settings.positionBottom", top: "settings.positionTop" } as const;
 const textAlignKeys = { left: "settings.alignLeft", center: "settings.alignCenter", right: "settings.alignRight" } as const;
+const captionStyleKeys = { lines: "settings.styleLines", pieces: "settings.stylePieces" } as const;
 // The developer section stays in English.
 const speechLabels = {
   tiny: { label: "Moonshine tiny", note: "fastest" },
@@ -20,6 +21,7 @@ export default function SettingsApp() {
   const { t } = useTranslation();
   if (!snapshot) return null;
   const { settings, session } = snapshot;
+  const pieces = cutsIntoPieces(settings);
   // Only what has a part of System Settings to go to.
   const attention = statusNotes(snapshot.captions, settings, 0, t).flatMap(({ pane, text }) =>
     pane ? [{ pane, text }] : [],
@@ -77,10 +79,20 @@ export default function SettingsApp() {
         {!translates(settings) && <p className="hint">{t("settings.oneLine", { spoken: t(`pack.${settings.spokenLanguage}`) })}</p>}
       </Group>
       <Group title={t("settings.captions")}>
+        {/* Short pieces are on trial, and are only made of English. */}
+        <SelectRow
+          label={t("settings.captionStyle")}
+          value={settings.captionStyle}
+          options={captionStyles.map((value) => ({ value, label: t(captionStyleKeys[value]) }))}
+          disabled={settings.spokenLanguage !== "en"}
+          onChange={(value) => changeSetting({ kind: "captionStyle", value })}
+        />
+        {pieces && <p className="hint">{t("settings.piecesHint")}</p>}
         <SelectRow
           label={t("settings.linesHeld")}
           value={String(settings.linesHeld)}
           options={lineCounts}
+          disabled={pieces}
           onChange={(value) => changeSetting({ kind: "linesHeld", value: Number(value) })}
         />
         <RangeRow

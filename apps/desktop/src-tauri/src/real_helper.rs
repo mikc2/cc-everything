@@ -57,6 +57,8 @@ fn captioning(file: PathBuf, dir: &TempDir) -> (Host<Fake>, Supervisor, Receiver
                 wanted.language.code().into(),
                 "--translate-to".into(),
                 wanted.translate_to.code().into(),
+                "--cut".into(),
+                wanted.style.code().into(),
             ],
         },
         sink,

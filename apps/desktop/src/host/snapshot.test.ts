@@ -10,6 +10,7 @@ const good: Snapshot = {
     linesHeld: 3,
     textSize: 23,
     textAlign: "left",
+    captionStyle: "lines",
     position: "bottom",
     background: 84,
     clickThrough: true,

@@ -5,7 +5,8 @@ use crate::captions::{Captions, StatusView};
 use crate::helper::Wanted;
 use crate::i18n::{AppLanguage, Language, Text};
 use crate::settings::{
-    self, NativeLanguage, Position, Settings, SpeechModel, SpokenLanguage, Store, TextAlign,
+    self, CaptionStyle, NativeLanguage, Position, Settings, SpeechModel, SpokenLanguage, Store,
+    TextAlign,
 };
 use crate::shortcuts::{Action, Registrar, Registration};
 use serde::{Deserialize, Serialize};
@@ -20,6 +21,7 @@ pub enum Change {
     LinesHeld(u8),
     TextSize(u8),
     TextAlign(TextAlign),
+    CaptionStyle(CaptionStyle),
     Position(Position),
     Background(u8),
     ClickThrough(bool),
@@ -153,6 +155,12 @@ impl<R: Registrar> Host<R> {
             model: self.settings.speech_model,
             language: self.settings.spoken_language,
             translate_to: self.settings.native_language,
+            // The break rules are English ones.
+            style: if self.settings.spoken_language == SpokenLanguage::English {
+                self.settings.caption_style
+            } else {
+                CaptionStyle::Lines
+            },
         })
     }
 
@@ -172,6 +180,7 @@ impl<R: Registrar> Host<R> {
             Change::LinesHeld(lines) => next.lines_held = lines,
             Change::TextSize(size) => next.text_size = size,
             Change::TextAlign(align) => next.text_align = align,
+            Change::CaptionStyle(style) => next.caption_style = style,
             Change::Position(position) => next.position = position,
             Change::Background(percent) => next.background = percent,
             Change::ClickThrough(on) => next.click_through = on,
@@ -517,6 +526,41 @@ mod tests {
         assert_eq!(heard(&host), Some(SpokenLanguage::English));
         host.change(change(r#"{"kind":"nativeLanguage","value":"ja"}"#));
         assert_eq!(host.settings().native_language, NativeLanguage::Japanese);
+    }
+
+    #[test]
+    fn saved_short_pieces_are_asked_of_the_helper_from_the_start() {
+        let dir = TempDir::new();
+        std::fs::write(
+            dir.0.join(settings::FILE_NAME),
+            r#"{"captionStyle":"pieces"}"#,
+        )
+        .unwrap();
+        let host = start(&dir);
+        assert_eq!(host.wanted().map(|w| w.style), Some(CaptionStyle::Pieces));
+    }
+
+    #[test]
+    fn a_change_of_caption_style_is_saved_and_reaches_the_helper() {
+        let dir = TempDir::new();
+        let mut host = start(&dir);
+        assert_eq!(host.wanted().map(|w| w.style), Some(CaptionStyle::Lines));
+        host.change(change(r#"{"kind":"captionStyle","value":"pieces"}"#));
+        assert_eq!(host.wanted().map(|w| w.style), Some(CaptionStyle::Pieces));
+        assert_eq!(start(&dir).settings().caption_style, CaptionStyle::Pieces);
+        host.change(change(r#"{"kind":"captionStyle","value":"lines"}"#));
+        assert_eq!(host.wanted().map(|w| w.style), Some(CaptionStyle::Lines));
+    }
+
+    #[test]
+    fn speech_that_is_not_english_is_never_cut_into_pieces() {
+        let dir = TempDir::new();
+        let mut host = start(&dir);
+        host.change(change(r#"{"kind":"captionStyle","value":"pieces"}"#));
+        host.open_settings(true);
+        host.change(change(r#"{"kind":"spokenLanguage","value":"ja"}"#));
+        assert_eq!(host.wanted().map(|w| w.style), Some(CaptionStyle::Lines));
+        assert_eq!(host.settings().caption_style, CaptionStyle::Pieces);
     }
 
     #[test]

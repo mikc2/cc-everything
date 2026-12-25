@@ -200,6 +200,8 @@ fn live_helper(program: PathBuf) -> impl Fn(helper::Wanted) -> helper::Command {
             wanted.language.code(),
             "--translate-to",
             wanted.translate_to.code(),
+            "--cut",
+            wanted.style.code(),
         ]
         .map(str::to_owned)
         .to_vec(),

@@ -12,11 +12,13 @@ public struct HelperOptions: Sendable, Equatable {
   public var language: SpokenLanguage
   /// Nil when the reader's language is the one heard, so there is nothing to translate.
   public var translateTo: TranslationTarget?
+  public var cut: CaptionCut
 
   public static let usage =
     "usage: cc-helper (--system-audio | --file x.wav) [--model tiny|small|medium] "
     + "[--language \(SpokenLanguage.allCases.map(\.rawValue).joined(separator: "|"))] "
-    + "[--translate-to \(TranslationTarget.allCases.map(\.rawValue).joined(separator: "|"))]"
+    + "[--translate-to \(TranslationTarget.allCases.map(\.rawValue).joined(separator: "|"))] "
+    + "[--cut \(CaptionCut.allCases.map(\.rawValue).joined(separator: "|"))]"
 
   public struct Problem: Error, Equatable, CustomStringConvertible {
     public let description: String
@@ -27,12 +29,13 @@ public struct HelperOptions: Sendable, Equatable {
     var model = CaptionModel.medium
     var language = SpokenLanguage.english
     var translateTo = TranslationTarget.traditionalChinese
+    var cut = CaptionCut.lines
     var rest = arguments[...]
     while let flag = rest.popFirst() {
       switch flag {
       case "--system-audio":
         inputs.append(.systemAudio)
-      case "--file", "--model", "--language", "--translate-to":
+      case "--file", "--model", "--language", "--translate-to", "--cut":
         guard let value = rest.popFirst() else {
           throw Problem(description: "\(flag) needs a value")
         }
@@ -49,6 +52,11 @@ public struct HelperOptions: Sendable, Equatable {
             throw Problem(description: "unknown spoken language \(value)")
           }
           language = chosen
+        case "--cut":
+          guard let chosen = CaptionCut(rawValue: value) else {
+            throw Problem(description: "unknown cut \(value)")
+          }
+          cut = chosen
         default:
           guard let chosen = TranslationTarget(rawValue: value) else {
             throw Problem(description: "unknown language \(value)")
@@ -65,6 +73,7 @@ public struct HelperOptions: Sendable, Equatable {
     input = inputs[0]
     self.model = model
     self.language = language
+    self.cut = cut
     // Settled here, so that the order of the flags does not matter.
     self.translateTo = translateTo.rawValue == language.rawValue ? nil : translateTo
   }

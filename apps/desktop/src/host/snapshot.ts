@@ -10,6 +10,7 @@ export type Action = (typeof actions)[number];
 
 export const positions = ["bottom", "top"] as const;
 export const textAligns = ["left", "center", "right"] as const;
+export const captionStyles = ["lines", "pieces"] as const;
 export const speechModels = ["tiny", "small", "medium"] as const;
 export const appLanguages = ["system", "en", "zh-Hant", "zh-Hans"] as const;
 /** The languages that can be heard, chosen by hand. */
@@ -48,6 +49,7 @@ export interface Settings {
   linesHeld: number;
   textSize: number;
   textAlign: (typeof textAligns)[number];
+  captionStyle: (typeof captionStyles)[number];
   position: (typeof positions)[number];
   background: number;
   clickThrough: boolean;
@@ -62,6 +64,11 @@ export interface Settings {
 /** Whether captions need a second line: not when what is heard is already in the reader's language. */
 export function translates({ nativeLanguage, spokenLanguage }: Pick<Settings, "nativeLanguage" | "spokenLanguage">): boolean {
   return nativeLanguage !== spokenLanguage;
+}
+
+/** Whether lines are being cut into short pieces. The host only asks for that of English speech. */
+export function cutsIntoPieces({ captionStyle, spokenLanguage }: Pick<Settings, "captionStyle" | "spokenLanguage">): boolean {
+  return captionStyle === "pieces" && spokenLanguage === "en";
 }
 
 export interface Snapshot {
@@ -96,6 +103,7 @@ export function parseSnapshot(input: unknown): Snapshot {
       linesHeld: number(settings.linesHeld, "linesHeld"),
       textSize: number(settings.textSize, "textSize"),
       textAlign: oneOf(textAligns, settings.textAlign, "textAlign"),
+      captionStyle: oneOf(captionStyles, settings.captionStyle, "captionStyle"),
       position: oneOf(positions, settings.position, "position"),
       background: number(settings.background, "background"),
       clickThrough: flag(settings.clickThrough, "clickThrough"),

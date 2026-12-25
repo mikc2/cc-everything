@@ -42,6 +42,21 @@ describe("a line with no words", () => {
   });
 });
 
+describe("a line still being said, shown on top of the held ones", () => {
+  const growing = run([...finals(1, 6), { kind: "partial", id: "7", text: "so" }]);
+  const ids = (state: CaptionState) => captionView(state, 4, true).lines.map((line) => line.id);
+
+  test("takes none of their places", () => {
+    expect(ids(growing)).toEqual(["3", "4", "5", "6", "7"]);
+    expect(ids(run(finals(1, 6)))).toEqual(["3", "4", "5", "6"]);
+  });
+
+  test("is not counted once scrolled back", () => {
+    expect(ids(run(back(1, 4), growing))).toEqual(["3", "4", "5", "6"]);
+    expect(ids(run(back(2, 4), growing))).toEqual(["2", "3", "4", "5"]);
+  });
+});
+
 describe("late translation", () => {
   test("lands on its own line, after newer lines have arrived", () => {
     const state = run([...finals(1, 3), { kind: "translation", id: "1", text: "一" }]);

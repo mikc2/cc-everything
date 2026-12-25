@@ -154,6 +154,7 @@ enum Helper {
     let captioner = try await Captioner.load(
       model: options.model,
       language: options.language,
+      cut: options.cut,
       onDownload: { _ in downloading.run { writer.send(.status(.downloading)) } },
       onError: {
         note("transcription error: \($0)")
