@@ -14,7 +14,7 @@ The strip keeps the last 3 lines on screen (you can choose 2 to 6), so you have 
 
 Settings cover the number of lines, text size, caption alignment (left, center or right, centered at first), the spoken language, your language, translation on or off, where the strip sits, how strong its background is, whether clicks pass through it, and the shortcuts.
 
-<img src="images/settings.png" alt="The Settings window with Captions, Caption strip and Shortcuts sections" width="480">
+<img src="images/settings.png" alt="The Settings window with Languages, Captions, Caption strip and Shortcuts sections" width="480">
 
 The pictures are the app's own interface drawn in a browser, with made-up captions and translations. Controls look slightly different in the app.
 
