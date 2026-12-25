@@ -1,5 +1,7 @@
 # CC Everything
 
+English | [繁體中文](README.zh-Hant.md)
+
 Live captions in a strip at the bottom of the screen for anything playing on the computer, for people who can't keep up with fast speech.
 
 > Early stage: there is no packaged release yet. The app captions whatever the Mac is playing, calls included, and translates each finished line into your language (Traditional Chinese unless you choose another). Sound and text stay on the Mac.
