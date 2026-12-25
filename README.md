@@ -8,6 +8,18 @@ Live captions in a strip at the bottom of the screen for anything playing on the
 
 ![The caption strip, showing three lines of English with Traditional Chinese under each](images/strip.png)
 
+## What you need to download
+
+The app does not come with its models. You need an internet connection the first time; after that, captions work without one.
+
+| What | Size | Who downloads it |
+| --- | --- | --- |
+| English speech model | about 270 MB | The app, by itself, the first time captions start. The strip says so while it does. |
+| Japanese speech model, only if you choose Japanese | about 120 MB | The app, by itself, the first time you choose Japanese |
+| Apple's translation languages | set by macOS | **You.** In System Settings, go to General, Language & Region, Translation Languages, and download both the spoken language and yours (Chinese is listed as Chinese (Mandarin, Traditional) or (Mandarin, Simplified)). Without them you get captions but no translation. |
+
+The speech models come from [Moonshine](https://github.com/moonshine-ai/moonshine) and are kept in `~/Library/Caches/MoonshineModels`. If macOS or a cleaning tool removes them, the app downloads them again.
+
 ## What it looks like
 
 The strip keeps the last 3 lines on screen (you can choose 2 to 6), so you have longer to read each one. Scroll back to reread; new captions keep arriving underneath.
@@ -30,9 +42,9 @@ Fast speech can make very long lines. **Caption style** in Settings has a trial 
 
 macOS asks for permission to record system audio the first time captions start. Without it the strip says it hears nothing.
 
-The spoken language is English by default. Japanese is on trial, so the setting is greyed out until you open developer mode: hold Option while you choose Settings in the CC menu. Japanese then stays on until you quit the app, and each start is in English. Japanese captions use a smaller model, and each language's model is downloaded the first time you choose it.
+The spoken language is English by default. Japanese is on trial, so the setting is greyed out until you open developer mode: hold Option while you choose Settings in the CC menu. Japanese then stays on until you quit the app, and each start is in English. Japanese captions use a smaller model.
 
-Your language can be Traditional Chinese, Simplified Chinese, Japanese, Korean, Spanish, French, German, Italian, Portuguese, or English. If it is the spoken one, the captions show alone. Translation needs Apple's language pack: System Settings, General, Language & Region, Translation Languages, then download the spoken language and yours (Chinese is listed as Chinese (Mandarin, Traditional) or (Mandarin, Simplified)). Captions work without it.
+Your language can be Traditional Chinese, Simplified Chinese, Japanese, Korean, Spanish, French, German, Italian, Portuguese, or English. If it is the spoken one, the captions show alone. Translation needs Apple's translation languages, which you download yourself (see [What you need to download](#what-you-need-to-download)).
 
 ## Requirements
 
