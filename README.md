@@ -24,6 +24,8 @@ Start or stop, show or hide, Settings and Quit are in the "CC" menu bar menu. Sh
 
 The app's own menus and Settings can be in English, Traditional Chinese or Simplified Chinese.
 
+Fast speech can make very long lines. **Caption style** in Settings has a trial choice, short pieces, which cuts long English lines while they are being spoken and keeps the English only on the newest finished piece. Whole lines is the default.
+
 macOS asks for permission to record system audio the first time captions start. Without it the strip says it hears nothing.
 
 The spoken language is English by default. Japanese is on trial, so the setting is greyed out until you open developer mode: hold Option while you choose Settings in the CC menu. Japanese then stays on until you quit the app, and each start is in English. Japanese captions use a smaller model, and each language's model is downloaded the first time you choose it.
