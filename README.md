@@ -22,6 +22,8 @@ The pictures are the app's own interface drawn in a browser, with made-up captio
 
 Start or stop, show or hide, Settings and Quit are in the "CC" menu bar menu. Shortcuts: Option-Command-C (start or stop), Option-Command-H (show or hide), Option-Command-Up (scroll back), Option-Command-Down (return to live).
 
+The app's own menus and Settings can be in English, Traditional Chinese or Simplified Chinese.
+
 macOS asks for permission to record system audio the first time captions start. Without it the strip says it hears nothing.
 
 The spoken language is English by default. Japanese is on trial, so the setting is greyed out until you open developer mode: hold Option while you choose Settings in the CC menu. Japanese then stays on until you quit the app, and each start is in English. Japanese captions use a smaller model, and each language's model is downloaded the first time you choose it.
@@ -38,6 +40,8 @@ Your language can be Traditional Chinese, Simplified Chinese, Japanese, Korean, 
 ## Start the app
 
 ```
+git clone https://github.com/mikc2/cc-everything.git
+cd cc-everything
 bun install
 bun run tauri dev
 ```
@@ -55,3 +59,24 @@ The first start takes longer while Rust compiles. Press Ctrl+C to stop. The app 
 | `bun run build:helper` | Build the speech helper for the app (dev, build, test and lint do this) |
 | `bun run test:helper` | Run the real helper on a sound file; needs the medium English and small Japanese models (downloaded on first use) and the language packs |
 | `bun run lint` | Rust and Swift checks (run `bun run build` first on a fresh clone) |
+| `swift test --package-path spike` | Swift tests |
+| `bun run clean` | Delete the debug build files (`clean:all` deletes the release ones too) |
+
+## How it is laid out
+
+| Folder | What is in it |
+| --- | --- |
+| `apps/desktop` | The Tauri app: the strip, the menu bar menu and Settings, with the Rust host in `src-tauri` |
+| `packages/text-strip` | The caption lines and scroll-back, as a React component |
+| `packages/overlay-shell` | The see-through, always-on-top window, in Rust |
+| `spike` | The Swift helper that hears the Mac's audio, captions and translates it, and command-line tools for trying those |
+
+## License
+
+The code in this repository is under the [MIT License](LICENSE).
+
+The license does not cover what the app uses but this repository does not contain:
+
+- Speech models are downloaded on first use from [Moonshine](https://github.com/moonshine-ai/moonshine), which releases the streaming English and Japanese models used here under the MIT License.
+- Translation in the app is Apple's, part of macOS.
+- `spike/translator` can fetch an Opus-MT model for command-line trials. The app does not use it, and the model has its own terms.
