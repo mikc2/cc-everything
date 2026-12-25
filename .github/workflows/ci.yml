@@ -29,3 +29,12 @@ jobs:
       - run: bun run lint
       # The tests that need a speech model stay off.
       - run: swift test --package-path spike
+      # A copy to try without building it. Signed for no one, so macOS asks before opening it.
+      - run: bun run tauri build --bundles app
+      # Zipped with ditto, which keeps what makes the folder a working app.
+      - run: ditto -c -k --keepParent "apps/desktop/src-tauri/target/release/bundle/macos/CC Everything.app" CC-Everything.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          path: CC-Everything.zip
+          archive: false
+          retention-days: 14
