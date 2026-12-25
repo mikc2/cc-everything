@@ -11,7 +11,8 @@ export function lineEvents({ id, text, lang, translation, translationLang, final
   return events;
 }
 
-export function commandEvent(command: StripCommand, held: number): CaptionEvent {
+/** `wake` asks nothing of the history. */
+export function commandEvent(command: Exclude<StripCommand, "wake">, held: number): CaptionEvent {
   switch (command) {
     case "scrollBack":
       return { kind: "scrollBack", held };

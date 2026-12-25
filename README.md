@@ -8,11 +8,11 @@ Live captions in a strip at the bottom of the screen for anything playing on the
 
 ## What it looks like
 
-The strip keeps the last 3 lines on screen (you can choose 2 to 6), so you have longer to read each one. Scroll back to reread; new captions keep arriving underneath.
+The strip keeps the last 3 lines on screen (you can choose 2 to 6), so you have longer to read each one. Scroll back to reread; new captions keep arriving underneath. If you want, old captions can clear, or the whole strip hide, after 5 to 60 seconds of quiet. Both are off at first, and the next speech brings the strip back.
 
 ![The strip scrolled back one line, with a count of new lines below and how to return to live](images/scroll-back.png)
 
-Settings cover the number of lines, text size, caption alignment (left, center or right, centered at first), the spoken language, your language, translation on or off, where the strip sits, how strong its background is, whether clicks pass through it, and the shortcuts.
+Settings cover the number of lines, text size, caption alignment (left, center or right, centered at first), the spoken language, your language, translation on or off, where the strip sits, how strong its background is, whether clicks pass through it, clearing old captions or hiding the strip after a quiet spell, and the shortcuts.
 
 <img src="images/settings.png" alt="The Settings window with Captions, Caption strip and Shortcuts sections" width="480">
 

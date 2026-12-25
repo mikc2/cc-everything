@@ -74,14 +74,15 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// Runs one change and tells everything that shows state about it.
 fn update(app: &AppHandle, change: impl FnOnce(&mut Host<PluginRegistrar>)) {
     let state = app.state::<App>();
-    let (snapshot, shown) = {
+    let (snapshot, shown, passes_clicks) = {
         let mut host = lock(&state.host);
         change(&mut host);
         let wanted = host.wanted();
         lock(&state.helper).want(wanted, host.captions_mut());
-        (host.snapshot(), host.strip_shown())
+        let passes_clicks = host.strip_passes_clicks();
+        (host.snapshot(), host.strip_shown(), passes_clicks)
     };
-    publish(app, &snapshot, shown);
+    publish(app, &snapshot, shown, passes_clicks);
 }
 
 /// One surface to bring up to date, named for the log.
@@ -97,7 +98,7 @@ fn run_each<E: Display>(steps: &[Step<'_, E>]) {
     }
 }
 
-fn publish(app: &AppHandle, snapshot: &Snapshot, strip_shown: bool) {
+fn publish(app: &AppHandle, snapshot: &Snapshot, strip_shown: bool, passes_clicks: bool) {
     run_each(&[
         ("windows' state", &|| app.emit(SNAPSHOT_EVENT, snapshot)),
         ("menu bar", &|| tray::update(app, snapshot)),
@@ -110,7 +111,7 @@ fn publish(app: &AppHandle, snapshot: &Snapshot, strip_shown: bool) {
     };
     run_each(&[
         ("strip's clicks", &|| {
-            strip.set_ignore_cursor_events(snapshot.settings.click_through)
+            strip.set_ignore_cursor_events(passes_clicks)
         }),
         ("strip's place", &|| {
             place_strip(app, &strip, snapshot.settings.position)
@@ -155,7 +156,7 @@ fn place_strip(app: &AppHandle, strip: &WebviewWindow, position: Position) -> ta
     cc_overlay_shell::place_strip(strip, edge, *lock(&app.state::<App>().strip_height))
 }
 
-/// Scroll-back lives in the strip window; tell it, if it's on screen.
+/// Scroll-back and sleep live in the strip window; tell it, if it's on screen.
 fn command_strip(app: &AppHandle, command: &str) {
     if lock(&app.state::<App>().host).strip_shown()
         && let Err(e) = app.emit_to(STRIP, STRIP_COMMAND_EVENT, command)
@@ -248,7 +249,13 @@ fn open_pane(pane: Pane) {
 fn run_action(app: &AppHandle, action: Action) {
     match action {
         Action::ToggleCaptions => update(app, Host::toggle_captions),
-        Action::ToggleStrip => update(app, Host::toggle_strip),
+        Action::ToggleStrip => {
+            let mut woken = false;
+            update(app, |host| woken = host.toggle_strip());
+            if woken {
+                command_strip(app, "wake");
+            }
+        }
         Action::ScrollBack => command_strip(app, "scrollBack"),
         Action::ReturnLive => command_strip(app, "returnToLive"),
     }
@@ -319,6 +326,24 @@ fn set_strip_height(app: AppHandle, height: f64) -> Result<(), String> {
     let position = lock(&state.host).settings().position;
     match app.get_webview_window(STRIP) {
         Some(strip) => place_strip(&app, &strip, position).map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
+}
+
+/// The strip has hidden itself, or come back. Only its clicks change, so
+/// nothing else is brought up to date.
+#[tauri::command]
+fn set_strip_asleep(app: AppHandle, asleep: bool) -> Result<(), String> {
+    let state = app.state::<App>();
+    let passes_clicks = {
+        let mut host = lock(&state.host);
+        host.set_strip_asleep(asleep);
+        host.strip_passes_clicks()
+    };
+    match app.get_webview_window(STRIP) {
+        Some(strip) => strip
+            .set_ignore_cursor_events(passes_clicks)
+            .map_err(|e| e.to_string()),
         None => Ok(()),
     }
 }
@@ -433,7 +458,8 @@ pub fn run() {
             open_system_settings,
             change_setting,
             set_recording,
-            set_strip_height
+            set_strip_height,
+            set_strip_asleep
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

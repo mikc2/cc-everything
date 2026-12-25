@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "strip",
-  "description": "The caption strip reads state and reports how tall it is",
+  "description": "The caption strip reads state and reports how tall it is and whether it is asleep",
   "windows": ["strip"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "allow-get-snapshot", "allow-set-strip-height", "allow-get-captions"]
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "allow-get-snapshot", "allow-set-strip-height", "allow-set-strip-asleep", "allow-get-captions"]
 }

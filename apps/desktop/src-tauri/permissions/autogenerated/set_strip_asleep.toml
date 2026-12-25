@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-strip-asleep"
+description = "Enables the set_strip_asleep command without any pre-configured scope."
+commands.allow = ["set_strip_asleep"]
+
+[[permission]]
+identifier = "deny-set-strip-asleep"
+description = "Denies the set_strip_asleep command without any pre-configured scope."
+commands.deny = ["set_strip_asleep"]

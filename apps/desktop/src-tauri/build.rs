@@ -5,6 +5,7 @@ const COMMANDS: &[&str] = &[
     "change_setting",
     "set_recording",
     "set_strip_height",
+    "set_strip_asleep",
     "get_captions",
     "open_system_settings",
 ];

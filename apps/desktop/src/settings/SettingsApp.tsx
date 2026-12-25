@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { changeSetting, openSystemSettings, useSnapshot } from "../host/client.ts";
-import { appLanguages, captionStyles, cutsIntoPieces, nativeLanguages, ownNames, positions, speechModels, spokenLanguages, textAligns, translates } from "../host/snapshot.ts";
+import { appLanguages, captionStyles, cutsIntoPieces, nativeLanguages, ownNames, positions, quietSpells, speechModels, spokenLanguages, textAligns, translates } from "../host/snapshot.ts";
 import { statusNotes } from "../strip/notes.ts";
 import { CheckRow, Group, RadioGroup, RangeRow, SelectRow } from "./controls.tsx";
 import { ShortcutRows } from "./ShortcutRows.tsx";
@@ -21,6 +21,10 @@ export default function SettingsApp() {
   const { t } = useTranslation();
   if (!snapshot) return null;
   const { settings, session } = snapshot;
+  const quietOptions = quietSpells.map((value) => ({
+    value,
+    label: value === "off" ? t("settings.quietOff") : t("settings.quietAfter", { seconds: value }),
+  }));
   const pieces = cutsIntoPieces(settings);
   // Only what has a part of System Settings to go to.
   const attention = statusNotes(snapshot.captions, settings, 0, t).flatMap(({ pane, text }) =>
@@ -127,6 +131,18 @@ export default function SettingsApp() {
           label={t("settings.clickThrough")}
           checked={settings.clickThrough}
           onChange={(value) => changeSetting({ kind: "clickThrough", value })}
+        />
+        <SelectRow
+          label={t("settings.autoClear")}
+          value={settings.autoClear}
+          options={quietOptions}
+          onChange={(value) => changeSetting({ kind: "autoClear", value })}
+        />
+        <SelectRow
+          label={t("settings.autoHide")}
+          value={settings.autoHide}
+          options={quietOptions}
+          onChange={(value) => changeSetting({ kind: "autoHide", value })}
         />
       </Group>
       <ShortcutRows snapshot={snapshot} />

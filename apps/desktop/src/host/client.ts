@@ -29,6 +29,11 @@ export function setStripHeight(height: number): void {
   send("set_strip_height", { height });
 }
 
+/** Asleep, the strip draws nothing, so the host lets clicks through it. */
+export function setStripAsleep(asleep: boolean): void {
+  send("set_strip_asleep", { asleep });
+}
+
 /** `Pane` in src-tauri/src/lib.rs: opens that part of System Settings. */
 export function openSystemSettings(pane: "audioPermission" | "languagePack"): void {
   send("open_system_settings", { pane });
@@ -100,7 +105,7 @@ export function useCaptionLines(handler: (line: HostLine) => void): void {
   }, [handler]);
 }
 
-export const stripCommands = ["scrollBack", "returnToLive"] as const;
+export const stripCommands = ["scrollBack", "returnToLive", "wake"] as const;
 export type StripCommand = (typeof stripCommands)[number];
 
 /** `handler` must keep its identity between renders. */

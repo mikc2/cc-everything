@@ -53,6 +53,23 @@ impl CaptionStyle {
     }
 }
 
+/// How many seconds without a new caption before the strip tidies itself away.
+/// Off unless chosen: captions that go too soon are what the app is against.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum QuietSpell {
+    #[default]
+    #[serde(rename = "off")]
+    Off,
+    #[serde(rename = "5")]
+    Five,
+    #[serde(rename = "10")]
+    Ten,
+    #[serde(rename = "30")]
+    Thirty,
+    #[serde(rename = "60")]
+    Sixty,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SpeechModel {
@@ -148,6 +165,12 @@ pub struct Settings {
     pub text_align: TextAlign,
     #[serde(deserialize_with = "or_default")]
     pub caption_style: CaptionStyle,
+    /// The quiet spell after which old captions clear.
+    #[serde(deserialize_with = "or_default")]
+    pub auto_clear: QuietSpell,
+    /// The quiet spell after which the whole strip hides.
+    #[serde(deserialize_with = "or_default")]
+    pub auto_hide: QuietSpell,
     pub position: Position,
     pub background: u8,
     pub click_through: bool,
@@ -170,6 +193,8 @@ impl Default for Settings {
             text_size: 23,
             text_align: TextAlign::Center,
             caption_style: CaptionStyle::Lines,
+            auto_clear: QuietSpell::Off,
+            auto_hide: QuietSpell::Off,
             position: Position::Bottom,
             background: 55,
             click_through: true,
@@ -537,6 +562,32 @@ pub mod tests {
             let settings = parse(saved.as_bytes()).unwrap();
             assert_eq!(settings.caption_style, CaptionStyle::Lines, "{unknown}");
             assert_eq!(settings.lines_held, 5, "{unknown}");
+        }
+    }
+
+    #[test]
+    fn an_older_file_and_an_unknown_quiet_spell_both_mean_off() {
+        let older = parse(br#"{"linesHeld":5}"#).unwrap();
+        assert_eq!(older.auto_clear, QuietSpell::Off);
+        assert_eq!(older.auto_hide, QuietSpell::Off);
+        for unknown in [r#""7""#, "5", r#""""#, "null"] {
+            let saved = format!(r#"{{"linesHeld":5,"autoClear":{unknown},"autoHide":{unknown}}}"#);
+            let settings = parse(saved.as_bytes()).unwrap();
+            assert_eq!(settings.auto_clear, QuietSpell::Off, "{unknown}");
+            assert_eq!(settings.auto_hide, QuietSpell::Off, "{unknown}");
+            assert_eq!(settings.lines_held, 5, "{unknown}");
+        }
+        for (name, expected) in [
+            ("off", QuietSpell::Off),
+            ("5", QuietSpell::Five),
+            ("10", QuietSpell::Ten),
+            ("30", QuietSpell::Thirty),
+            ("60", QuietSpell::Sixty),
+        ] {
+            let saved = format!(r#"{{"autoClear":"{name}","autoHide":"{name}"}}"#);
+            let settings = parse(saved.as_bytes()).unwrap();
+            assert_eq!(settings.auto_clear, expected, "{name}");
+            assert_eq!(settings.auto_hide, expected, "{name}");
         }
     }
 
